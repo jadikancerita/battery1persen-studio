@@ -1,0 +1,41 @@
+{
+  "version": "6.1",
+  "poses": {
+    "bungkuk_lelah": { "yOffset": 13, "tilt": 0.08, "slouchH": 22, "sitBlend": 0, "sprawlBlend": 0, "lidDrop": 0.80, "pupilR": 4.4, "eyeLookX": 0, "eyeLookY": 3.0, "earDroop": 0.48, "smile": 0.25 },
+    "ngesot_malas": { "yOffset": 70, "tilt": 0.16, "slouchH": 24, "sitBlend": 1, "sprawlBlend": 1, "lidDrop": 0.84, "pupilR": 4.4, "eyeLookX": 2.5, "eyeLookY": 3.4, "earDroop": 0.50, "smile": 0.26 },
+    "kluntrak_kluntruk": { "yOffset": 4, "tilt": 0.0, "slouchH": 10, "sitBlend": 0, "sprawlBlend": 0, "lidDrop": 0.74, "pupilR": 4.6, "eyeLookX": 0, "eyeLookY": 2.4, "earDroop": 0.25, "smile": 0.34, "motion": "waddle" },
+    "ngambang_pasrah": { "yOffset": -22, "tilt": -0.04, "slouchH": 6, "sitBlend": 0, "sprawlBlend": 0, "lidDrop": 0.72, "pupilR": 4.6, "eyeLookX": 0, "eyeLookY": 2.0, "earDroop": 0.32, "smile": 0.38, "motion": "hover" },
+    "duduk_santai": { "yOffset": 42, "tilt": -0.02, "slouchH": 10, "sitBlend": 1, "sprawlBlend": 0, "lidDrop": 0.66, "pupilR": 4.6, "eyeLookX": 1.5, "eyeLookY": 1.0, "earDroop": 0.12, "smile": 0.80 },
+    "duduk_tenang": { "yOffset": 42, "tilt": 0.01, "slouchH": 12, "sitBlend": 1, "sprawlBlend": 0, "lidDrop": 0.74, "pupilR": 4.6, "eyeLookX": 0, "eyeLookY": 2.0, "earDroop": 0.15, "smile": 0.62 },
+    "menoleh": { "yOffset": 0, "tilt": 0.04, "slouchH": 6, "sitBlend": 0, "sprawlBlend": 0, "lidDrop": 0.68, "pupilR": 4.6, "eyeLookX": 5.0, "eyeLookY": 1.5, "earDroop": 0.06, "smile": 0.38 },
+    "angguk_hangat": { "yOffset": 2, "tilt": 0.03, "slouchH": 6, "sitBlend": 0, "sprawlBlend": 0, "lidDrop": 0.66, "pupilR": 4.6, "eyeLookX": 0, "eyeLookY": 1.8, "earDroop": -0.05, "smile": 0.85 },
+    "melotot_atap": { "yOffset": -2, "tilt": -0.045, "slouchH": 4, "sitBlend": 0, "sprawlBlend": 0, "lidDrop": 0.04, "pupilR": 2.8, "eyeLookX": 1.5, "eyeLookY": -6.5, "earDroop": -0.26, "smile": 0.15, "motion": "micro_shake" },
+    "tepar_kasur": { "yOffset": 96, "tilt": 1.38, "slouchH": 12, "sitBlend": 1, "sprawlBlend": 1, "lidDrop": 0.96, "pupilR": 4.0, "eyeLookX": 0, "eyeLookY": 2.0, "earDroop": 0.62, "smile": 0.35 },
+    "mikir_keras": { "yOffset": 2, "tilt": -0.055, "slouchH": 8, "sitBlend": 0, "sprawlBlend": 0, "lidDrop": 0.44, "pupilR": 4.0, "eyeLookX": 5.4, "eyeLookY": -4.8, "earDroop": -0.08, "smile": 0.45 },
+    "ngakak_tertahan": { "yOffset": 5, "tilt": -0.09, "slouchH": 10, "sitBlend": 0, "sprawlBlend": 0, "lidDrop": 0.92, "pupilR": 4.0, "eyeLookX": 0, "eyeLookY": -2.0, "earDroop": -0.18, "smile": 0.96, "motion": "laugh_bounce" }
+  },
+  "shots": {
+    "establishing_wide": { "zoom": 0.94, "anchor": "center", "panX": 0, "panY": 8, "tiltAmp": 0.0, "dolly": 0.0 },
+    "medium_follow":     { "zoom": 1.04, "anchor": "body",   "panX": 0, "panY": 0, "tiltAmp": 0.0, "dolly": 0.0 },
+    "closeup_deadpan":   { "zoom": 1.32, "anchor": "head",   "panX": 0, "panY": 16, "tiltAmp": 0.01, "dolly": 0.02 },
+    "punchline_snap":    { "zoom": 1.40, "anchor": "head",   "panX": 0, "panY": 18, "tiltAmp": -0.02, "dolly": 0.04 },
+    "low_floor_melt":    { "zoom": 1.20, "anchor": "floor",  "panX": 0, "panY": -52, "tiltAmp": 0.015, "dolly": 0.0 },
+    "overthink_dutch":   { "zoom": 1.12, "anchor": "head",   "panX": -6, "panY": 6, "tiltAmp": 0.036, "dolly": 0.08 }
+  },
+  "props": {
+    "none": [],
+    "hp_scroll": [
+      { "type": "rect", "anchor": "body", "x": 86, "y": 4, "w": 24, "h": 40, "r": 5, "fill": "#d6eaf8", "width": 3.0 },
+      { "type": "line", "anchor": "body", "x1": 92, "y1": 14, "x2": 104, "y2": 14, "width": 2.0 }
+    ],
+    "hujan_jendela": [
+      { "type": "rect", "anchor": "stage", "x": 62, "y": 334, "w": 92, "h": 112, "r": 8, "fill": "rgba(214,234,248,0.45)", "width": 3.0 },
+      { "type": "line", "anchor": "stage", "x1": 108, "y1": 334, "x2": 108, "y2": 446, "width": 2.4 },
+      { "type": "line", "anchor": "stage", "x1": 62, "y1": 390, "x2": 154, "y2": 390, "width": 2.4 }
+    ],
+    "kopi_panas": [
+      { "type": "rect", "anchor": "body", "x": 92, "y": 2, "w": 22, "h": 24, "r": 4, "fill": "#fffdf6", "width": 3.0 },
+      { "type": "line", "anchor": "body", "x1": 99, "y1": -6, "x2": 97, "y2": -18, "width": 2.0 }
+    ]
+  }
+}

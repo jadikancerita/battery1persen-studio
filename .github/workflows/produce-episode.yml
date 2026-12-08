@@ -1,0 +1,47 @@
+name: Produce battery1persen Episode
+on:
+  repository_dispatch:
+    types: [produce_episode]
+  workflow_dispatch:
+    inputs:
+      episode_id: { required: true, default: "013" }
+      topic: { required: false, default: "hujan deras lupa angkat jemuran" }
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      EP: ${{ github.event.client_payload.episode_id || github.event.inputs.episode_id }}
+      TOPIC: ${{ github.event.client_payload.topic || github.event.inputs.topic }}
+      MD_IN: ${{ github.event.client_payload.script_repo_path || '' }}
+      VO_IN: ${{ github.event.client_payload.vo_repo_path || '' }}
+      CID: ${{ github.event.client_payload.chat_id || secrets.TELEGRAM_CHAT_ID }}
+      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+      TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+      TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.11" }
+      - uses: actions/setup-node@v4
+        with: { node-version: "20" }
+      - run: |
+          sudo apt-get update && sudo apt-get install -y ffmpeg
+          pip install -r pipeline/requirements.txt
+          npm install playwright && npx playwright install chromium --with-deps
+      - run: python pipeline/6_telegram_notify.py --status started --episode "$EP" --chat-id "$CID"
+      - run: python pipeline/1_generate_script_vo.py --episode "$EP" --topic "$TOPIC" --script-file "$MD_IN" --vo-file "$VO_IN" --outdir "episodes/ep$EP"
+      - run: python pipeline/2_subtitle_engine.py --wav "episodes/ep$EP/vo.wav" --meta "episodes/ep$EP/meta.json" --outdir "episodes/ep$EP"
+      - run: node pipeline/3_render_masterbase.js --html "master-base/index.html" --registry "master-base/assets_library.json" --outdir "episodes/ep$EP"
+      - run: python pipeline/4_validate_sync.py --outdir "episodes/ep$EP"
+      - run: bash pipeline/5_mux_ffmpeg.sh "$EP" "episodes/ep$EP"
+      - run: |
+          git config user.name "battery1persen-bot"
+          git config user.email "bot@users.noreply.github.com"
+          git add "episodes/ep$EP/" "master-base/assets_library.json"
+          git commit -m "chore(ep$EP): produce verified episode & sync asset library" || true
+          git push
+      - run: python pipeline/6_telegram_notify.py --status success --episode "$EP" --outdir "episodes/ep$EP" --chat-id "$CID"
+      - if: failure()
+        run: python pipeline/6_telegram_notify.py --status failed --episode "$EP" --outdir "episodes/ep$EP" --chat-id "$CID"
