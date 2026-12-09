@@ -52,17 +52,25 @@ def clean_indonesian_words(text: str) -> list[str]:
     s = unicodedata.normalize("NFKD", str(text or ""))
     s = s.encode("ascii", "ignore").decode("ascii").lower()
 
-    # Ubah simbol umum ke kata bahasa Indonesia sebelum dihapus
+    # Gabungkan tanda petik dalam kata (mis. "jum'at" -> "jumat")
+    s = s.replace("'", "").replace("`", "")
+
+    # Rapikan format angka ribuan & desimal sebelum tanda baca dihapus
+    s = re.sub(r"(\d)\.(\d{3})(?!\d)", r"\1\2", s)
+    s = re.sub(r"(\d),(\d)", r"\1 koma \2", s)
+
+    # Ubah simbol umum menjadi kata bahasa Indonesia
     s = s.replace("%", " persen ")
     s = s.replace("&", " dan ")
     s = s.replace("+", " tambah ")
+    s = s.replace("@", " di ")
 
-    # Pisahkan tanda baca & batas huruf-angka
-    s = re.sub(r"[-–—_/\\.,!?;:'\"()\[\]{}<>|~`^$#*=@]+", " ", s)
+    # Hapus seluruh tanda baca/simbol dan pisahkan batas huruf-angka
+    s = re.sub(r"[^a-z0-9\s]+", " ", s)
     s = re.sub(r"([a-z])(\d)", r"\1 \2", s)
     s = re.sub(r"(\d)([a-z])", r"\1 \2", s)
 
-    # Konversi seluruh angka menjadi kata bahasa Indonesia
+    # Konversi seluruh angka ke kata dan sisakan hanya huruf kecil a-z
     tokens = []
     for tok in s.split():
         if tok.isdigit():
@@ -71,7 +79,6 @@ def clean_indonesian_words(text: str) -> list[str]:
                 tokens.extend(kata_angka.split())
         else:
             cleaned_tok = re.sub(r"[^a-z]", "", tok)
-            # Rapikan huruf berulang berlebihan dari ASR (mis. "yaaa" -> "ya")
             cleaned_tok = re.sub(r"([a-z])\1{2,}", r"\1", cleaned_tok)
             if cleaned_tok:
                 tokens.append(cleaned_tok)
@@ -106,7 +113,8 @@ def main() -> None:
     ap.add_argument("--outdir", required=True)
     args = ap.parse_args()
 
-    meta = json.load(open(args.meta, encoding="utf-8"))
+    with open(args.meta, encoding="utf-8") as f:
+        meta = json.load(f)
     vo_dur = float(meta["voDurationSec"])
 
     model_size = os.environ.get("WHISPER_MODEL", "small")
