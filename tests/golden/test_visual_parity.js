@@ -1,7 +1,8 @@
 const fs = require('fs');
 const path = require('path');
 const { PNG } = require('pngjs');
-const pixelmatch = require('pixelmatch');
+const _pm = require('pixelmatch');
+const pixelmatch = _pm.default || _pm;
 const { chromium } = require('playwright');
 
 const GOLDEN_TIMESTAMPS = [0.5, 3.0, 7.5, 10.5, 13.0, 16.0, 18.0];
@@ -27,10 +28,12 @@ const MAX_DIFF_PERCENT = 0.5;
   const page = await context.newPage();
 
   await page.goto('file://' + htmlPath, { waitUntil: 'load' });
-  await page.evaluate(async () => {
+  const fontLoaded = await page.evaluate(async () => {
     await document.fonts.ready;
     window.initEpisode({ fps: 30, voDurationSec: 18.60 });
+    return document.fonts.check('bold 38px "Patrick Hand"');
   });
+  console.log(`[INFO] Patrick Hand font loaded: ${fontLoaded}`);
 
   let allPassed = true;
 
@@ -47,7 +50,7 @@ const MAX_DIFF_PERCENT = 0.5;
     const tag = `t${t.toFixed(1).replace('.', '_')}`;
     const goldenPath = path.join(goldenDir, `golden_${tag}.png`);
     if (!fs.existsSync(goldenPath)) {
-      throw new Error(`Golden PNG tidak ditemukan: ${goldenPath}. Jalankan generate_golden.js terlebih dahulu.`);
+      throw new Error(`Golden PNG tidak ditemukan: ${goldenPath}`);
     }
 
     const imgGolden = PNG.sync.read(fs.readFileSync(goldenPath));
