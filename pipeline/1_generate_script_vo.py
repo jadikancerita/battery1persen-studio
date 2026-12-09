@@ -1,9 +1,12 @@
 import argparse
+import asyncio
 import json
 import math
 import os
 import re
 import subprocess
+import sys
+import traceback
 import wave
 import numpy as np
 
@@ -150,6 +153,23 @@ def validate_script_contract(script_text: str) -> list[str]:
     return errors
 
 
+def discover_models(client, kind: str = "text") -> list[str]:
+    found: list[str] = []
+    try:
+        for m in client.models.list():
+            name = (getattr(m, "name", "") or "").removeprefix("models/")
+            if not name:
+                continue
+            low = name.lower()
+            if kind == "tts" and "tts" in low and "embedding" not in low:
+                found.append(name)
+            elif kind == "text" and "gemini" in low and "flash" in low and "tts" not in low and "image" not in low:
+                found.append(name)
+    except Exception:
+        pass
+    return found
+
+
 def generate_script_with_gemini(topic: str, ep_num: str) -> str:
     api_key = os.environ.get("GEMINI_API_KEY", "").strip()
     if not api_key:
@@ -159,7 +179,12 @@ def generate_script_with_gemini(topic: str, ep_num: str) -> str:
     from google.genai import types
 
     client = genai.Client(api_key=api_key)
-    model_name = os.environ.get("GEMINI_SCRIPT_MODEL", "gemini-2.5-flash")
+    candidates = list(dict.fromkeys([
+        os.environ.get("GEMINI_SCRIPT_MODEL", "gemini-2.5-flash"),
+        "gemini-2.5-flash",
+        "gemini-2.5-flash-lite",
+        *discover_models(client, kind="text"),
+    ]))
     prompt = f"Buat naskah Episode #{ep_num} dengan topik: {topic}"
     last_errors: list[str] = []
 
@@ -170,14 +195,27 @@ def generate_script_with_gemini(topic: str, ep_num: str) -> str:
                 "\n\nPERBAIKI KESALAHAN VALIDASI BERIKUT (gunakan HANYA nilai di dalam enum tertutup):\n- "
                 + "\n- ".join(last_errors)
             )
-        resp = client.models.generate_content(
-            model=model_name,
-            contents=user_msg,
-            config=types.GenerateContentConfig(
-                system_instruction=GEMINI_SYSTEM_PROMPT,
-                temperature=0.65,
-            ),
-        )
+        resp = None
+        last_api_err = None
+        for model_name in candidates:
+            try:
+                resp = client.models.generate_content(
+                    model=model_name,
+                    contents=user_msg,
+                    config=types.GenerateContentConfig(
+                        system_instruction=GEMINI_SYSTEM_PROMPT,
+                        temperature=0.65,
+                    ),
+                )
+                break
+            except Exception as api_exc:
+                last_api_err = api_exc
+                if "404" in str(api_exc) or "NOT_FOUND" in str(api_exc):
+                    continue
+                raise
+        if resp is None:
+            raise RuntimeError(f"Semua model teks Gemini gagal: {last_api_err}")
+
         candidate = (resp.text or "").strip()
         candidate = re.sub(r"^```[a-zA-Z]*\n|\n```$", "", candidate).strip()
         last_errors = validate_script_contract(candidate)
@@ -185,64 +223,23 @@ def generate_script_with_gemini(topic: str, ep_num: str) -> str:
             return candidate
         print(f"[WARN] Validasi Gemini gagal (percobaan {attempt + 1}/3): {last_errors}")
 
-    raise RuntimeError(f"Gemini gagal memenuhi kontrak enum setelah 2x pengulangan: {last_errors}")
+    raise RuntimeError(f"Gemini gagal memenuhi kontrak enum setelah 3x percobaan: {last_errors}")
 
 
 def extract_dialogs(script_text: str) -> list[str]:
     return [m.group(1).strip() for m in re.finditer(r'^"([^"]+)"$', script_text, re.MULTILINE) if m.group(1).strip()]
 
 
-def synthesize_vo_gemini_tts(dialogs: list[str], out_wav: str) -> None:
-    api_key = os.environ.get("GEMINI_API_KEY", "").strip()
-    if not api_key:
-        raise RuntimeError("GEMINI_API_KEY belum diatur untuk sintesis VO.")
-
-    from google import genai
-    from google.genai import types
-
-    client = genai.Client(api_key=api_key)
-    tts_model = os.environ.get("GEMINI_TTS_MODEL", "gemini-2.5-flash-preview-tts")
-    voice_name = os.environ.get("GEMINI_TTS_VOICE", "Charon")
-    narration = " ".join(dialogs)
-    tts_prompt = (
-        "Bacakan narasi bahasa Indonesia berikut dengan gaya deadpan, kering, santai, datar, "
-        "dan tenang seperti orang lelah bercerita:\n\n" + narration
-    )
-    resp = client.models.generate_content(
-        model=tts_model,
-        contents=tts_prompt,
-        config=types.GenerateContentConfig(
-            response_modalities=["AUDIO"],
-            speech_config=types.SpeechConfig(
-                voice_config=types.VoiceConfig(
-                    prebuilt_voice_config=types.PrebuiltVoiceConfig(voice_name=voice_name)
-                )
-            ),
-        ),
-    )
-    audio_bytes = None
-    mime_type = ""
-    for cand in resp.candidates or []:
-        for part in (cand.content.parts if cand.content else []):
-            if getattr(part, "inline_data", None) and part.inline_data.data:
-                audio_bytes = part.inline_data.data
-                mime_type = part.inline_data.mime_type or ""
-                break
-        if audio_bytes:
-            break
-
-    if not audio_bytes:
-        raise RuntimeError("Gemini TTS tidak mengembalikan data audio.")
-
+def save_audio_to_wav(audio_bytes: bytes, mime_type: str, out_wav: str) -> None:
     raw_tmp = out_wav + ".raw_tts"
     with open(raw_tmp, "wb") as f:
         f.write(audio_bytes)
 
-    if "pcm" in mime_type.lower() or "l16" in mime_type.lower():
+    if audio_bytes[:4] != b"RIFF" and ("pcm" in mime_type.lower() or "l16" in mime_type.lower() or not mime_type):
         rate_m = re.search(r"rate=(\d+)", mime_type)
         sr = rate_m.group(1) if rate_m else "24000"
         subprocess.run(
-            ["ffmpeg", "-y", "-f", "s16le", "-ar", sr, "-ac", "1", "-i", raw_tmp, "-ar", "44100", "-ac", "1", out_wav],
+            ["ffmpeg", "-y", "-f", "s16le", "-ar", sr, "-ac", "1", "-i", raw_tmp, "-ar", "44100", "-ac", "1", "-c:a", "pcm_s16le", out_wav],
             check=True,
         )
     else:
@@ -250,7 +247,94 @@ def synthesize_vo_gemini_tts(dialogs: list[str], out_wav: str) -> None:
             ["ffmpeg", "-y", "-i", raw_tmp, "-ar", "44100", "-ac", "1", "-c:a", "pcm_s16le", out_wav],
             check=True,
         )
-    os.remove(raw_tmp)
+    if os.path.exists(raw_tmp):
+        os.remove(raw_tmp)
+
+
+def try_synthesize_gemini_tts(dialogs: list[str], out_wav: str) -> str | None:
+    api_key = os.environ.get("GEMINI_API_KEY", "").strip()
+    if not api_key:
+        return None
+
+    from google import genai
+    from google.genai import types
+
+    client = genai.Client(api_key=api_key)
+    candidates = list(dict.fromkeys([
+        os.environ.get("GEMINI_TTS_MODEL", ""),
+        "gemini-2.5-flash-preview-tts",
+        "gemini-2.5-pro-preview-tts",
+        *discover_models(client, kind="tts"),
+    ]))
+    candidates = [m for m in candidates if m]
+    voice_name = os.environ.get("GEMINI_TTS_VOICE", "Charon")
+    narration = " ".join(dialogs)
+    tts_prompt = (
+        "Bacakan narasi bahasa Indonesia berikut dengan gaya deadpan, kering, santai, datar, "
+        "dan tenang seperti orang lelah bercerita:\n\n" + narration
+    )
+
+    for tts_model in candidates:
+        configs = [
+            types.GenerateContentConfig(
+                response_modalities=["AUDIO"],
+                speech_config=types.SpeechConfig(
+                    voice_config=types.VoiceConfig(
+                        prebuilt_voice_config=types.PrebuiltVoiceConfig(voice_name=voice_name)
+                    )
+                ),
+            ),
+            types.GenerateContentConfig(response_modalities=["AUDIO"]),
+        ]
+        for cfg_idx, cfg in enumerate(configs):
+            try:
+                resp = client.models.generate_content(
+                    model=tts_model,
+                    contents=tts_prompt,
+                    config=cfg,
+                )
+                audio_bytes = None
+                mime_type = ""
+                for cand in resp.candidates or []:
+                    for part in (cand.content.parts if cand.content else []):
+                        if getattr(part, "inline_data", None) and part.inline_data.data:
+                            audio_bytes = part.inline_data.data
+                            mime_type = part.inline_data.mime_type or ""
+                            break
+                    if audio_bytes:
+                        break
+                if not audio_bytes:
+                    raise RuntimeError("Respons Gemini TTS tidak berisi inline_data audio.")
+                save_audio_to_wav(audio_bytes, mime_type, out_wav)
+                print(f"[OK] Sintesis VO via Gemini TTS: {tts_model} (cfg #{cfg_idx + 1})")
+                return f"gemini-tts:{tts_model}"
+            except Exception as exc:
+                msg = str(exc)
+                print(f"[WARN] Gemini TTS {tts_model} (cfg #{cfg_idx + 1}) gagal: {msg[:180]}")
+                if cfg_idx == 0 and ("speechConfig" in msg or "INVALID_ARGUMENT" in msg):
+                    continue
+                break
+    return None
+
+
+async def _edge_tts_save(text: str, mp3_path: str) -> None:
+    import edge_tts
+    comm = edge_tts.Communicate(text, "id-ID-ArdiNeural", rate="-8%", pitch="-6Hz")
+    await comm.save(mp3_path)
+
+
+def synthesize_edge_tts_backup(dialogs: list[str], out_wav: str) -> str:
+    mp3_tmp = out_wav + ".edge.mp3"
+    narration = "\n\n".join(dialogs)
+    asyncio.run(_edge_tts_save(narration, mp3_tmp))
+    subprocess.run(
+        ["ffmpeg", "-y", "-i", mp3_tmp, "-ar", "44100", "-ac", "1", "-c:a", "pcm_s16le", out_wav],
+        check=True,
+    )
+    if os.path.exists(mp3_tmp):
+        os.remove(mp3_tmp)
+    print("[OK] Sintesis VO via fallback neural TTS: edge-tts (id-ID-ArdiNeural)")
+    return "edge-tts:id-ID-ArdiNeural"
 
 
 def compute_exact_wav_duration_and_envelope(wav_path: str, fps: int = 30) -> tuple[float, list[dict]]:
@@ -310,42 +394,53 @@ def main() -> None:
     env_out = os.path.join(args.outdir, "audio_envelope.json")
     meta_out = os.path.join(args.outdir, "meta.json")
 
-    if args.script_file and os.path.isfile(args.script_file):
-        raw_script = open(args.script_file, encoding="utf-8").read().strip()
-        script_text = normalize_external_script(raw_script)
-        errs = validate_script_contract(script_text)
-        if errs:
-            raise RuntimeError(f"script-file eksternal melanggar kontrak enum: {errs}")
-    else:
-        script_text = generate_script_with_gemini(args.topic, args.episode)
+    try:
+        if args.script_file and os.path.isfile(args.script_file):
+            raw_script = open(args.script_file, encoding="utf-8").read().strip()
+            script_text = normalize_external_script(raw_script)
+            errs = validate_script_contract(script_text)
+            if errs:
+                raise RuntimeError(f"script-file eksternal melanggar kontrak enum: {errs}")
+        else:
+            script_text = generate_script_with_gemini(args.topic, args.episode)
 
-    with open(script_out, "w", encoding="utf-8") as f:
-        f.write(script_text + "\n")
+        with open(script_out, "w", encoding="utf-8") as f:
+            f.write(script_text + "\n")
 
-    if args.vo_file and os.path.isfile(args.vo_file):
-        subprocess.run(
-            ["ffmpeg", "-y", "-i", args.vo_file, "-ar", "44100", "-ac", "1", "-c:a", "pcm_s16le", vo_out],
-            check=True,
-        )
-    else:
-        dialogs = extract_dialogs(script_text)
-        synthesize_vo_gemini_tts(dialogs, vo_out)
+        if args.vo_file and os.path.isfile(args.vo_file):
+            subprocess.run(
+                ["ffmpeg", "-y", "-i", args.vo_file, "-ar", "44100", "-ac", "1", "-c:a", "pcm_s16le", vo_out],
+                check=True,
+            )
+            tts_engine = "custom-vo-file"
+        else:
+            dialogs = extract_dialogs(script_text)
+            if not dialogs:
+                raise RuntimeError("Tidak ditemukan dialog dalam tanda kutip pada script.md")
+            tts_engine = try_synthesize_gemini_tts(dialogs, vo_out) or synthesize_edge_tts_backup(dialogs, vo_out)
 
-    vo_dur, envelope = compute_exact_wav_duration_and_envelope(vo_out, fps=args.fps)
-    with open(env_out, "w", encoding="utf-8") as f:
-        json.dump(envelope, f)
+        vo_dur, envelope = compute_exact_wav_duration_and_envelope(vo_out, fps=args.fps)
+        with open(env_out, "w", encoding="utf-8") as f:
+            json.dump(envelope, f)
 
-    meta = {
-        "episodeNum": str(args.episode),
-        "episodeTitle": str(args.topic),
-        "voDurationSec": vo_dur,
-        "fps": args.fps,
-        "totalFrames": round(vo_dur * args.fps),
-    }
-    with open(meta_out, "w", encoding="utf-8") as f:
-        json.dump(meta, f, indent=2)
+        meta = {
+            "episodeNum": str(args.episode),
+            "episodeTitle": str(args.topic),
+            "voDurationSec": vo_dur,
+            "fps": args.fps,
+            "totalFrames": round(vo_dur * args.fps),
+            "ttsEngine": tts_engine,
+        }
+        with open(meta_out, "w", encoding="utf-8") as f:
+            json.dump(meta, f, indent=2)
 
-    print(f"[OK] Ep.{args.episode}: voDurationSec={vo_dur}s, totalFrames={meta['totalFrames']}")
+        print(f"[OK] Ep.{args.episode}: voDurationSec={vo_dur}s, totalFrames={meta['totalFrames']}, tts={tts_engine}")
+    except Exception as exc:
+        err_file = os.path.join(args.outdir, "validation_error.txt")
+        with open(err_file, "w", encoding="utf-8") as ef:
+            ef.write(f"[1_generate_script_vo] {type(exc).__name__}: {exc}\n")
+        traceback.print_exc(file=sys.stderr)
+        sys.exit(1)
 
 
 if __name__ == "__main__":
