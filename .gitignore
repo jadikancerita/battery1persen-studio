@@ -1,0 +1,7 @@
+node_modules/
+pipeline/node_modules/
+__pycache__/
+*.pyc
+*.raw_tts
+episodes/*/frames/
+tests/golden/diffs/

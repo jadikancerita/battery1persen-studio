@@ -1,0 +1,27 @@
+name: Visual Parity Golden Test
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+jobs:
+  golden-parity:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: "20" }
+      - run: |
+          npm --prefix pipeline install
+          npx --prefix pipeline playwright install chromium --with-deps
+      - name: Verifikasi SHA-256 renderer.js byte-per-byte
+        run: node pipeline/extract_renderer.js reference/battery1persen_Master_Base_Studio_v6.html master-base/renderer.js
+      - name: Bangun Golden Baseline dari Referensi v6 (Ubuntu Runner)
+        run: NODE_PATH=pipeline/node_modules node tests/golden/generate_golden.js
+      - name: Jalankan Golden Visual Parity Test (7 timestamp Ep.013)
+        run: NODE_PATH=pipeline/node_modules node tests/golden/test_visual_parity.js
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: golden-diff-images
+          path: tests/golden/diffs/

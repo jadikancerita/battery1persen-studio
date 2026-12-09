@@ -1,171 +1,310 @@
-import argparse, asyncio, json, os, re, subprocess, sys, traceback, wave
+import argparse
+import json
+import math
+import os
+import re
+import subprocess
+import wave
 import numpy as np
-from scipy import signal
-from google import genai
-from google.genai import types
 
-SYS_PROMPT = """Penulis naskah animasi vertikal 'battery1persen' (kucing-baterai daya 1%, ngantuk, deadpan) dalam format NARASI SKRIP KODE Google AI Studio Voice Generator.
-Format .md wajib:
-1. Baris 1: # EPISODE <EP_NUM> — <JUDUL_KAPITAL>
-2. Baris 2: VOICE CHARACTER: Deep, warm, natural Indonesian conversational storytelling voice (like Riko). Sound like a grounded friend sharing everyday observations quietly, relaxed, unhurried, and slightly deadpan with subtle inhales, soft sighs, and dry chuckles.
-3. Buat 4 segmen (SEGMENT 1 s/d SEGMENT 4). Di tiap segmen sertakan tag arahan performa:
-   [EMOTION: ...] [DELIVERY: ...] [PACE: Medium-slow] [PITCH: Deep, grounded] [INTENSITY: Soft]
-   Sertakan mikro-ekspresi natural seperti [INHALE: Deep, tired], [CHUCKLE: Soft, dry], [EXHALE: Soft], dan [PAUSE: Short].
-4. Tepat di atas setiap baris dialog "...", tulis tag visual:
-   [POSE: nama_pose] [SHOT: nama_shot] [PROP: nama_prop] [BG: warm_cream|warm_gold|lavender_night|soft_mint|peach_afternoon|sage_morning]
-5. Total dialog 55-75 kata Bahasa Indonesia natural. Keluarkan HANYA Markdown mentah."""
+VALID_POSES = {
+    "bungkuk_lelah", "ngesot_malas", "tepar_kasur", "kluntrak_kluntruk",
+    "ngambang_pasrah", "babu_pasrah", "melotot_atap", "mikir_keras",
+    "ngakak_tertahan", "tatap_layar", "duduk_santai", "duduk_tenang",
+    "duduk_makan", "duduk_warung", "menoleh", "angguk_hangat",
+}
+VALID_SHOTS = {
+    "establishing_wide", "medium", "closeup_face",
+    "punchline_snap", "low_floor", "dolly_tilt",
+}
+VALID_BGS = {
+    "warm_cream", "warm_gold", "lavender_night",
+    "soft_mint", "peach_afternoon", "sage_morning",
+}
+VALID_PROPS = {
+    "none", "hp_scroll", "hujan_jendela", "kopi_panas",
+    "bantal_selimut", "jam_dinding", "komen_melayang",
+}
 
-def get_dur(wav):
-    return round(float(subprocess.check_output(["ffprobe","-v","error","-show_entries","format=duration","-of","default=noprint_wrappers=1:nokey=1",wav], text=True).strip()), 4)
+GEMINI_SYSTEM_PROMPT = """Kamu adalah penulis naskah serial animasi vertikal "battery1persen".
+TUGAS: Hasilkan HANYA teks naskah (script.md) sesuai kontrak ketat di bawah.
+DILARANG membuat HTML, CSS, SVG, gambar, kode canvas, JSON, atau timestamp SRT.
 
-def build_env(wav, fps=30):
-    with wave.open(wav, "rb") as wf:
-        sr, ch, sw, raw = wf.getframerate(), wf.getnchannels(), wf.getsampwidth(), wf.readframes(wf.getnframes())
-    arr = np.frombuffer(raw, dtype=np.int16 if sw == 2 else np.int32).astype(np.float64) / (32768.0 if sw == 2 else 2147483648.0)
-    if ch > 1: arr = arr.reshape(-1, ch).mean(axis=1)
-    low = signal.sosfilt(signal.butter(2, [250, 900], btype="bandpass", fs=sr, output="sos"), arr)
-    high = signal.sosfilt(signal.butter(2, [900, 3200], btype="bandpass", fs=sr, output="sos"), arr)
-    hop = max(1, int(round(sr / fps)))
-    env = []
-    for i in range(int(np.ceil(len(arr) / hop))):
-        s, e = i * hop, min(len(arr), (i + 1) * hop)
-        if e <= s: env.append({"open": 0.0, "shape": "closed"}); continue
-        lm, hm = float(np.sqrt(np.mean(low[s:e] ** 2))), float(np.sqrt(np.mean(high[s:e] ** 2)))
-        en = lm * 0.65 + hm * 0.35
-        if en < 0.012: env.append({"open": 0.0, "shape": "closed"})
-        elif en > 0.055 and lm >= hm * 1.05: env.append({"open": round(min(1.0, en * 8.5), 3), "shape": "wideAO"})
-        else: env.append({"open": round(min(1.0, en * 7.5), 3), "shape": "midEI"})
-    return env
+FORMAT WAJIB:
+SEGMENT N — JUDUL
+[POSE: x] [SHOT: x] [BG: x] [PROP: x]
+"satu kalimat dialog"
+[PAUSE: Short] / [INHALE: ...] / [EXHALE: ...] / [CHUCKLE: ...] (opsional)
 
-def discover_models(client, kind="text"):
-    found = []
-    try:
-        for m in client.models.list():
-            name = (getattr(m, "name", "") or "").removeprefix("models/")
-            low = name.lower()
-            if kind == "tts" and "tts" in low and "embedding" not in low: found.append(name)
-            elif kind == "text" and "gemini" in low and "flash" in low and "tts" not in low and "image" not in low: found.append(name)
-    except Exception: pass
-    return found
+ENUM TERTUTUP (DILARANG menggunakan nilai di luar daftar ini):
+- POSE: bungkuk_lelah, ngesot_malas, tepar_kasur, kluntrak_kluntruk, ngambang_pasrah, babu_pasrah, melotot_atap, mikir_keras, ngakak_tertahan, tatap_layar, duduk_santai, duduk_tenang, duduk_makan, duduk_warung, menoleh, angguk_hangat
+- SHOT: establishing_wide, medium, closeup_face, punchline_snap, low_floor, dolly_tilt
+- BG: warm_cream, warm_gold, lavender_night, soft_mint, peach_afternoon, sage_morning
+- PROP: none, hp_scroll, hujan_jendela, kopi_panas, bantal_selimut, jam_dinding, komen_melayang
 
-def generate_text_with_fallback(client, models, contents, config):
-    cands, idx, disc, last = list(dict.fromkeys([m for m in models if m])), 0, False, None
-    while idx < len(cands):
-        m = cands[idx]; idx += 1
-        try:
-            res = client.models.generate_content(model=m, contents=contents, config=config)
-            print(f"[OK] Text model: {m}"); return res
-        except Exception as e:
-            last = e
-            if "404" in str(e) or "NOT_FOUND" in str(e):
-                if not disc:
-                    disc = True
-                    for d in discover_models(client, "text"):
-                        if d not in cands: cands.append(d)
-                continue
-            raise
-    raise RuntimeError(f"Text model gagal: {last}")
+ATURAN GAYA & STRUKTUR:
+1. Gaya narasi: deadpan, kering, bahasa Indonesia santai, satu ide per kalimat.
+2. Setiap dialog WAJIB diapit tanda kutip ganda ("...") dan hanya berisi satu kalimat pendek.
+3. Setiap baris dialog WAJIB didahului baris directive lengkap [POSE: ...] [SHOT: ...] [BG: ...] [PROP: ...].
+4. Dalam satu SEGMENT yang sama, nilai [BG: ...] WAJIB konsisten di semua baris dialog segmen tersebut.
+5. Buat 4 segmen (total 6-10 baris dialog, durasi baca sekitar 18-28 detik).
+6. Keluarkan naskah mentah saja tanpa blok markdown ```."""
 
-def build_tts_script(md):
-    lines = []
-    for raw in md.splitlines():
-        l = raw.strip()
-        if not l or l.startswith("#"): continue
-        l = re.sub(r"\[(POSE|SHOT|PROP|BG):[^\]]+\]", "", l, flags=re.I).strip()
-        if l: lines.append(l)
-    return "\n".join(lines)
 
-def save_pcm(pcm, wav, outdir):
-    if pcm[:4] == b"RIFF": open(wav, "wb").write(pcm)
-    else:
-        raw_p = os.path.join(outdir, "raw.pcm")
-        open(raw_p, "wb").write(pcm)
-        subprocess.run(["ffmpeg","-y","-f","s16le","-ar","24000","-ac","1","-i",raw_p,"-ar","48000","-ac","1",wav], check=True)
-        os.remove(raw_p)
+def validate_script_contract(script_text: str) -> list[str]:
+    errors: list[str] = []
+    lines = [l.strip() for l in script_text.splitlines() if l.strip()]
+    if not lines:
+        return ["script.md kosong."]
 
-def synth_gemini_riko(client, models, tts_script, wav, outdir):
-    cands = list(dict.fromkeys([m for m in models if m] + discover_models(client, "tts")))
-    voices = [os.environ.get("GEMINI_TTS_VOICE", "Achird"), "Puck", "Charon"]
-    for model in cands:
-        for vname in voices:
-            for use_cfg in (True, False):
-                try:
-                    prompt = tts_script if use_cfg else f"Perankan narasi skrip kode berikut dengan suara pria hangat bercerita natural seperti Riko:\n\n{tts_script}"
-                    cfg = types.GenerateContentConfig(
-                        response_modalities=["AUDIO"],
-                        speech_config=types.SpeechConfig(voice_config=types.VoiceConfig(prebuilt_voice_config=types.PrebuiltVoiceConfig(voice_name=vname)))
-                    ) if use_cfg else types.GenerateContentConfig(response_modalities=["AUDIO"])
-                    tr = client.models.generate_content(model=model, contents=prompt, config=cfg)
-                    pcm = next((p.inline_data.data for c in (tr.candidates or []) for p in (c.content.parts or []) if getattr(p, "inline_data", None) and p.inline_data.data), None)
-                    if not pcm: continue
-                    save_pcm(pcm, wav, outdir)
-                    print(f"[OK] Gemini TTS Riko aktif: {model} (voice={vname}, cfg={use_cfg})")
-                    return f"gemini-tts:{model}:{vname}"
-                except Exception as e:
-                    msg = str(e)
-                    if "404" in msg or "NOT_FOUND" in msg: break
-                    if use_cfg and ("speechConfig" in msg or "INVALID_ARGUMENT" in msg): continue
-                    break
-            else: continue
+    cur_seg = None
+    seg_bg: dict[str, str] = {}
+    pending_dir = None
+    dialog_count = 0
+
+    for idx, line in enumerate(lines, start=1):
+        if line.startswith("#"):
+            continue
+        seg_m = re.match(r"^SEGMENT\s+(\d+)\s*[—–-]\s*.+$", line, re.IGNORECASE)
+        if seg_m:
+            cur_seg = seg_m.group(1)
+            continue
+
+        if re.match(r"^\[(PAUSE|INHALE|EXHALE|CHUCKLE)(?::[^\]]+)?\]$", line, re.IGNORECASE):
+            continue
+
+        dir_m = re.match(
+            r"^\[POSE:\s*([a-z0-9_]+)\]\s*\[SHOT:\s*([a-z0-9_]+)\]\s*\[BG:\s*([a-z0-9_]+)\]\s*\[PROP:\s*([a-z0-9_]+)\]$",
+            line,
+            re.IGNORECASE,
+        )
+        if dir_m:
+            pose, shot, bg, prop = [g.lower() for g in dir_m.groups()]
+            if pose not in VALID_POSES:
+                errors.append(f"Baris {idx}: POSE tidak valid '{pose}'.")
+            if shot not in VALID_SHOTS:
+                errors.append(f"Baris {idx}: SHOT tidak valid '{shot}'.")
+            if bg not in VALID_BGS:
+                errors.append(f"Baris {idx}: BG tidak valid '{bg}'.")
+            if prop not in VALID_PROPS:
+                errors.append(f"Baris {idx}: PROP tidak valid '{prop}'.")
+            if cur_seg is not None:
+                if cur_seg in seg_bg and seg_bg[cur_seg] != bg:
+                    errors.append(f"Baris {idx}: BG '{bg}' tidak konsisten dalam SEGMENT {cur_seg} (seharusnya '{seg_bg[cur_seg]}').")
+                seg_bg[cur_seg] = bg
+            pending_dir = (pose, shot, bg, prop)
+            continue
+
+        if line.startswith('"') and line.endswith('"') and len(line) > 2:
+            if pending_dir is None:
+                errors.append(f"Baris {idx}: Dialog tanpa directive [POSE][SHOT][BG][PROP] sebelumnya.")
+            dialog_count += 1
+            pending_dir = None
+            continue
+
+        errors.append(f"Baris {idx}: Format tidak sesuai kontrak -> {line[:80]}")
+
+    if dialog_count == 0:
+        errors.append("Tidak ditemukan baris dialog valid di script.md.")
+    return errors
+
+
+def generate_script_with_gemini(topic: str, ep_num: str) -> str:
+    api_key = os.environ.get("GEMINI_API_KEY", "").strip()
+    if not api_key:
+        raise RuntimeError("GEMINI_API_KEY belum diatur.")
+
+    from google import genai
+    from google.genai import types
+
+    client = genai.Client(api_key=api_key)
+    model_name = os.environ.get("GEMINI_SCRIPT_MODEL", "gemini-2.5-flash")
+    prompt = f"Buat naskah Episode #{ep_num} dengan topik: {topic}"
+    last_errors: list[str] = []
+
+    for attempt in range(3):  # 1 percobaan awal + maksimal 2x retry
+        user_msg = prompt
+        if last_errors:
+            user_msg += (
+                "\n\nPERBAIKI KESALAHAN VALIDASI BERIKUT (gunakan HANYA nilai di dalam enum tertutup):\n- "
+                + "\n- ".join(last_errors)
+            )
+        resp = client.models.generate_content(
+            model=model_name,
+            contents=user_msg,
+            config=types.GenerateContentConfig(
+                system_instruction=GEMINI_SYSTEM_PROMPT,
+                temperature=0.65,
+            ),
+        )
+        candidate = (resp.text or "").strip()
+        candidate = re.sub(r"^```[a-zA-Z]*\n|\n```$", "", candidate).strip()
+        last_errors = validate_script_contract(candidate)
+        if not last_errors:
+            return candidate
+        print(f"[WARN] Validasi Gemini gagal (percobaan {attempt + 1}/3): {last_errors}")
+
+    raise RuntimeError(f"Gemini gagal memenuhi kontrak enum setelah 2x pengulangan: {last_errors}")
+
+
+def extract_dialogs(script_text: str) -> list[str]:
+    return [m.group(1).strip() for m in re.finditer(r'^"([^"]+)"$', script_text, re.MULTILINE) if m.group(1).strip()]
+
+
+def synthesize_vo_gemini_tts(dialogs: list[str], out_wav: str) -> None:
+    api_key = os.environ.get("GEMINI_API_KEY", "").strip()
+    if not api_key:
+        raise RuntimeError("GEMINI_API_KEY belum diatur untuk sintesis VO.")
+
+    from google import genai
+    from google.genai import types
+
+    client = genai.Client(api_key=api_key)
+    tts_model = os.environ.get("GEMINI_TTS_MODEL", "gemini-2.5-flash-preview-tts")
+    voice_name = os.environ.get("GEMINI_TTS_VOICE", "Charon")
+    narration = " ".join(dialogs)
+    tts_prompt = (
+        "Bacakan narasi bahasa Indonesia berikut dengan gaya deadpan, kering, santai, datar, "
+        "dan tenang seperti orang lelah bercerita:\n\n" + narration
+    )
+    resp = client.models.generate_content(
+        model=tts_model,
+        contents=tts_prompt,
+        config=types.GenerateContentConfig(
+            response_modalities=["AUDIO"],
+            speech_config=types.SpeechConfig(
+                voice_config=types.VoiceConfig(
+                    prebuilt_voice_config=types.PrebuiltVoiceConfig(voice_name=voice_name)
+                )
+            ),
+        ),
+    )
+    audio_bytes = None
+    mime_type = ""
+    for cand in resp.candidates or []:
+        for part in (cand.content.parts if cand.content else []):
+            if getattr(part, "inline_data", None) and part.inline_data.data:
+                audio_bytes = part.inline_data.data
+                mime_type = part.inline_data.mime_type or ""
+                break
+        if audio_bytes:
             break
-    return None
 
-def synth_edge_backup(spoken, wav, outdir):
-    mp3 = os.path.join(outdir, "edge.mp3")
-    async def _run():
-        import edge_tts
-        await edge_tts.Communicate(spoken, "id-ID-ArdiNeural", rate="-6%", pitch="-4Hz").save(mp3)
-    asyncio.run(_run())
-    subprocess.run(["ffmpeg","-y","-i",mp3,"-ar","48000","-ac","1",wav], check=True)
-    if os.path.exists(mp3): os.remove(mp3)
-    return "edge-tts:id-ID-ArdiNeural"
+    if not audio_bytes:
+        raise RuntimeError("Gemini TTS tidak mengembalikan data audio.")
 
-def auto_expand_assets(client, models, md, reg_path):
-    if not os.path.exists(reg_path): return []
-    reg = json.load(open(reg_path, encoding="utf-8"))
-    mp = [x for x in set(m.lower() for m in re.findall(r"\[POSE:\s*([a-z0-9_]+)\]", md, re.I)) if x not in reg.get("poses", {})]
-    ms = [x for x in set(m.lower() for m in re.findall(r"\[SHOT:\s*([a-z0-9_]+)\]", md, re.I)) if x not in reg.get("shots", {})]
-    mpr = [x for x in set(m.lower() for m in re.findall(r"\[PROP:\s*([a-z0-9_]+)\]", md, re.I)) if x not in reg.get("props", {})]
-    if not (mp or ms or mpr): return []
-    prompt = f'JSON aset vektor 2D kanvas 540x960 untuk poses={mp}, shots={ms}, props={mpr}. Format: {{"poses":{{"n":{{"yOffset":0,"tilt":0.05,"slouchH":12,"sitBlend":0,"sprawlBlend":0,"lidDrop":0.74,"pupilR":4.4,"eyeLookX":0,"eyeLookY":2.0,"earDroop":0.25,"smile":0.35}}}},"shots":{{"n":{{"zoom":1.15,"anchor":"head","panX":0,"panY":10,"tiltAmp":0.01,"dolly":0.03}}}},"props":{{"n":[{{"type":"rect","anchor":"ground","x":60,"y":-30,"w":30,"h":30,"r":6,"fill":"#fffdf6","width":3.0}}]}}}}'
-    gen = json.loads(generate_text_with_fallback(client, models, prompt, types.GenerateContentConfig(response_mime_type="application/json", temperature=0.4)).text)
-    added = []
-    for sec, pref, typ in (("poses","POSE",dict),("shots","SHOT",dict),("props","PROP",list)):
-        for k, v in gen.get(sec, {}).items():
-            if k not in reg[sec] and isinstance(v, typ): reg[sec][k] = v; added.append(f"{pref}:{k}")
-    if added: json.dump(reg, open(reg_path, "w", encoding="utf-8"), indent=2, ensure_ascii=False)
-    return added
+    raw_tmp = out_wav + ".raw_tts"
+    with open(raw_tmp, "wb") as f:
+        f.write(audio_bytes)
 
-def main():
+    if "pcm" in mime_type.lower() or "l16" in mime_type.lower():
+        rate_m = re.search(r"rate=(\d+)", mime_type)
+        sr = rate_m.group(1) if rate_m else "24000"
+        subprocess.run(
+            ["ffmpeg", "-y", "-f", "s16le", "-ar", sr, "-ac", "1", "-i", raw_tmp, "-ar", "44100", "-ac", "1", out_wav],
+            check=True,
+        )
+    else:
+        subprocess.run(
+            ["ffmpeg", "-y", "-i", raw_tmp, "-ar", "44100", "-ac", "1", "-c:a", "pcm_s16le", out_wav],
+            check=True,
+        )
+    os.remove(raw_tmp)
+
+
+def compute_exact_wav_duration_and_envelope(wav_path: str, fps: int = 30) -> tuple[float, list[dict]]:
+    with wave.open(wav_path, "rb") as wf:
+        sr = wf.getframerate()
+        n_channels = wf.getnchannels()
+        sampwidth = wf.getsampwidth()
+        n_frames = wf.getnframes()
+        raw = wf.readframes(n_frames)
+
+    if sampwidth != 2:
+        raise RuntimeError(f"Format WAV harus 16-bit PCM (sampwidth={sampwidth}).")
+
+    samples = np.frombuffer(raw, dtype=np.int16).astype(np.float32) / 32768.0
+    if n_channels > 1:
+        samples = samples.reshape(-1, n_channels).mean(axis=1)
+
+    exact_dur = round(len(samples) / float(sr), 3)
+    total_frames = round(exact_dur * fps)
+    samples_per_frame = max(1, int(math.floor(sr / fps)))
+    env_arr = []
+
+    for f in range(total_frames):
+        s0 = f * samples_per_frame
+        s1 = min(len(samples), s0 + samples_per_frame)
+        if s1 <= s0:
+            env_arr.append({"energy": 0.0, "highRatio": 0.0})
+            continue
+        seg = samples[s0:s1]
+        rms = float(np.sqrt(np.mean(seg * seg)))
+        if len(seg) > 1:
+            crossings = int(np.sum(((seg[:-1] >= 0) & (seg[1:] < 0)) | ((seg[:-1] < 0) & (seg[1:] >= 0))))
+        else:
+            crossings = 0
+        zcr_rate = crossings / float(len(seg))
+        env_arr.append({
+            "energy": round(min(1.0, rms * 4.2), 4),
+            "highRatio": round(min(1.0, zcr_rate * 3.0), 4),
+        })
+
+    return exact_dur, env_arr
+
+
+def main() -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--episode", required=True); ap.add_argument("--topic", default="keseharian kucing 1%")
-    ap.add_argument("--script-file", default=""); ap.add_argument("--vo-file", default="")
-    ap.add_argument("--registry", default="master-base/assets_library.json"); ap.add_argument("--outdir", required=True)
-    args = ap.parse_args(); os.makedirs(args.outdir, exist_ok=True)
-    try:
-        client = genai.Client(api_key=os.environ["GEMINI_API_KEY"])
-        t_models = [os.environ.get("GEMINI_TEXT_MODEL","gemini-3.5-flash-lite"), "gemini-3.5-flash-lite", "gemini-3-flash-preview", "gemini-2.5-flash-lite"]
-        v_models = [os.environ.get("GEMINI_TTS_MODEL","gemini-2.5-flash-preview-tts"), "gemini-2.5-flash-preview-tts", "gemini-2.5-pro-preview-tts"]
-        if args.script_file and os.path.exists(args.script_file): md = open(args.script_file, encoding="utf-8").read().strip()
-        else:
-            r = generate_text_with_fallback(client, t_models, f"Buat Episode {args.episode} topik: {args.topic}", types.GenerateContentConfig(system_instruction=SYS_PROMPT, temperature=0.7))
-            md = re.sub(r"^```[a-zA-Z]*\n|\n```$", "", r.text.strip()).strip()
-        open(os.path.join(args.outdir, "script.md"), "w", encoding="utf-8").write(md + "\n")
-        tm = re.search(r"^#\s*EPISODE\s+\S+\s*[—–-]\s*(.+)$", md, re.M | re.I)
-        ep_title = tm.group(1).strip() if tm else args.topic.upper()
-        added = auto_expand_assets(client, t_models, md, args.registry)
-        wav = os.path.join(args.outdir, "vo.wav")
-        if args.vo_file and os.path.exists(args.vo_file):
-            subprocess.run(["ffmpeg","-y","-i",args.vo_file,"-ar","48000","-ac","1",wav], check=True); tts_used = "local-file"
-        else:
-            spoken = "\n\n".join(q.strip() for q in re.findall(r'"([^"]+)"', md) if q.strip())
-            if not spoken: raise RuntimeError("Dialog tanda kutip kosong pada script.md")
-            tts_used = synth_gemini_riko(client, v_models, build_tts_script(md), wav, args.outdir) or synth_edge_backup(spoken, wav, args.outdir)
-        dur = get_dur(wav)
-        json.dump({"episodeNum":args.episode,"episodeTitle":ep_title,"voDurationSec":dur,"fps":30,"ttsEngine":tts_used,"addedAssets":added}, open(os.path.join(args.outdir,"meta.json"),"w",encoding="utf-8"), indent=2, ensure_ascii=False)
-        json.dump(build_env(wav, 30), open(os.path.join(args.outdir,"audio_envelope.json"),"w"))
-    except Exception as exc:
-        open(os.path.join(args.outdir,"validation_error.txt"),"w",encoding="utf-8").write(f"[Tahap 1] {type(exc).__name__}: {exc}\n")
-        traceback.print_exc(file=sys.stderr); sys.exit(1)
+    ap.add_argument("--episode", required=True)
+    ap.add_argument("--topic", default="hujan deras lupa angkat jemuran")
+    ap.add_argument("--script-file", default="")
+    ap.add_argument("--vo-file", default="")
+    ap.add_argument("--outdir", required=True)
+    ap.add_argument("--fps", type=int, default=30)
+    args = ap.parse_args()
 
-if __name__ == "__main__": main()
+    os.makedirs(args.outdir, exist_ok=True)
+    script_out = os.path.join(args.outdir, "script.md")
+    vo_out = os.path.join(args.outdir, "vo.wav")
+    env_out = os.path.join(args.outdir, "audio_envelope.json")
+    meta_out = os.path.join(args.outdir, "meta.json")
+
+    if args.script_file and os.path.isfile(args.script_file):
+        script_text = open(args.script_file, encoding="utf-8").read().strip()
+        errs = validate_script_contract(script_text)
+        if errs:
+            raise RuntimeError(f"script-file eksternal melanggar kontrak enum: {errs}")
+    else:
+        script_text = generate_script_with_gemini(args.topic, args.episode)
+
+    with open(script_out, "w", encoding="utf-8") as f:
+        f.write(script_text + "\n")
+
+    if args.vo_file and os.path.isfile(args.vo_file):
+        subprocess.run(
+            ["ffmpeg", "-y", "-i", args.vo_file, "-ar", "44100", "-ac", "1", "-c:a", "pcm_s16le", vo_out],
+            check=True,
+        )
+    else:
+        dialogs = extract_dialogs(script_text)
+        synthesize_vo_gemini_tts(dialogs, vo_out)
+
+    vo_dur, envelope = compute_exact_wav_duration_and_envelope(vo_out, fps=args.fps)
+    with open(env_out, "w", encoding="utf-8") as f:
+        json.dump(envelope, f)
+
+    meta = {
+        "episodeNum": str(args.episode),
+        "episodeTitle": str(args.topic),
+        "voDurationSec": vo_dur,
+        "fps": args.fps,
+        "totalFrames": round(vo_dur * args.fps),
+    }
+    with open(meta_out, "w", encoding="utf-8") as f:
+        json.dump(meta, f, indent=2)
+
+    print(f"[OK] Ep.{args.episode}: voDurationSec={vo_dur}s, totalFrames={meta['totalFrames']}")
+
+
+if __name__ == "__main__":
+    main()
