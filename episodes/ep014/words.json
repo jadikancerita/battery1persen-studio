@@ -1,0 +1,367 @@
+[
+  {
+    "word": "lagi",
+    "start": 0.0,
+    "end": 0.44
+  },
+  {
+    "word": "hujan",
+    "start": 0.44,
+    "end": 0.74
+  },
+  {
+    "word": "deras",
+    "start": 0.74,
+    "end": 0.96
+  },
+  {
+    "word": "di",
+    "start": 0.96,
+    "end": 1.1
+  },
+  {
+    "word": "luar",
+    "start": 1.1,
+    "end": 1.44
+  },
+  {
+    "word": "nyetnya",
+    "start": 1.8,
+    "end": 2.24
+  },
+  {
+    "word": "mau",
+    "start": 2.24,
+    "end": 2.38
+  },
+  {
+    "word": "tidur",
+    "start": 2.38,
+    "end": 2.7
+  },
+  {
+    "word": "jam",
+    "start": 2.7,
+    "end": 2.9
+  },
+  {
+    "word": "10",
+    "start": 2.9,
+    "end": 3.2
+  },
+  {
+    "word": "tapi",
+    "start": 4.08,
+    "end": 4.7
+  },
+  {
+    "word": "tangan",
+    "start": 4.7,
+    "end": 5.0
+  },
+  {
+    "word": "malah",
+    "start": 5.0,
+    "end": 5.22
+  },
+  {
+    "word": "refleks",
+    "start": 5.22,
+    "end": 5.56
+  },
+  {
+    "word": "buka",
+    "start": 5.56,
+    "end": 5.76
+  },
+  {
+    "word": "satu",
+    "start": 5.76,
+    "end": 6.02
+  },
+  {
+    "word": "video",
+    "start": 6.02,
+    "end": 6.3
+  },
+  {
+    "word": "pendek",
+    "start": 6.3,
+    "end": 6.64
+  },
+  {
+    "word": "dulu",
+    "start": 6.64,
+    "end": 6.9
+  },
+  {
+    "word": "baca",
+    "start": 7.9,
+    "end": 8.34
+  },
+  {
+    "word": "satu",
+    "start": 8.34,
+    "end": 8.58
+  },
+  {
+    "word": "komentar",
+    "start": 8.58,
+    "end": 8.9
+  },
+  {
+    "word": "random",
+    "start": 8.9,
+    "end": 9.28
+  },
+  {
+    "word": "di",
+    "start": 9.28,
+    "end": 9.44
+  },
+  {
+    "word": "ruang",
+    "start": 9.44,
+    "end": 9.62
+  },
+  {
+    "word": "tamu",
+    "start": 9.62,
+    "end": 9.86
+  },
+  {
+    "word": "yang",
+    "start": 9.86,
+    "end": 9.98
+  },
+  {
+    "word": "sepi",
+    "start": 9.98,
+    "end": 10.3
+  },
+  {
+    "word": "langsung",
+    "start": 10.78,
+    "end": 11.14
+  },
+  {
+    "word": "ngakasendirian",
+    "start": 11.14,
+    "end": 11.94
+  },
+  {
+    "word": "padahal",
+    "start": 12.94,
+    "end": 13.48
+  },
+  {
+    "word": "isinya",
+    "start": 13.48,
+    "end": 13.76
+  },
+  {
+    "word": "cuma",
+    "start": 13.76,
+    "end": 14.02
+  },
+  {
+    "word": "tipe",
+    "start": 14.02,
+    "end": 14.24
+  },
+  {
+    "word": "orang",
+    "start": 14.24,
+    "end": 14.46
+  },
+  {
+    "word": "yang",
+    "start": 14.46,
+    "end": 14.64
+  },
+  {
+    "word": "lagi",
+    "start": 14.64,
+    "end": 14.88
+  },
+  {
+    "word": "ngantuk",
+    "start": 14.88,
+    "end": 15.3
+  },
+  {
+    "word": "pas",
+    "start": 16.26,
+    "end": 16.58
+  },
+  {
+    "word": "lirik",
+    "start": 16.58,
+    "end": 16.86
+  },
+  {
+    "word": "jam",
+    "start": 16.86,
+    "end": 17.06
+  },
+  {
+    "word": "dinding",
+    "start": 17.06,
+    "end": 17.42
+  },
+  {
+    "word": "ternyata",
+    "start": 17.92,
+    "end": 18.3
+  },
+  {
+    "word": "udah",
+    "start": 18.3,
+    "end": 18.44
+  },
+  {
+    "word": "lewat",
+    "start": 18.44,
+    "end": 18.64
+  },
+  {
+    "word": "tengah",
+    "start": 18.64,
+    "end": 18.9
+  },
+  {
+    "word": "malam",
+    "start": 18.9,
+    "end": 19.3
+  },
+  {
+    "word": "baterai",
+    "start": 20.14,
+    "end": 20.74
+  },
+  {
+    "word": "tinggal",
+    "start": 20.74,
+    "end": 21.06
+  },
+  {
+    "word": "1",
+    "start": 21.06,
+    "end": 21.3
+  },
+  {
+    "word": "persen",
+    "start": 21.3,
+    "end": 21.72
+  },
+  {
+    "word": "tapi",
+    "start": 22.14,
+    "end": 22.4
+  },
+  {
+    "word": "otak",
+    "start": 22.4,
+    "end": 22.62
+  },
+  {
+    "word": "masih",
+    "start": 22.62,
+    "end": 22.84
+  },
+  {
+    "word": "minta",
+    "start": 22.84,
+    "end": 23.08
+  },
+  {
+    "word": "satu",
+    "start": 23.08,
+    "end": 23.4
+  },
+  {
+    "word": "scroll",
+    "start": 23.4,
+    "end": 23.58
+  },
+  {
+    "word": "lagi",
+    "start": 23.58,
+    "end": 23.94
+  },
+  {
+    "word": "akhirnya",
+    "start": 24.96,
+    "end": 25.58
+  },
+  {
+    "word": "hp",
+    "start": 25.58,
+    "end": 25.8
+  },
+  {
+    "word": "ditaruh",
+    "start": 25.8,
+    "end": 26.14
+  },
+  {
+    "word": "pelan",
+    "start": 26.14,
+    "end": 26.42
+  },
+  {
+    "word": "di",
+    "start": 26.42,
+    "end": 26.56
+  },
+  {
+    "word": "samping",
+    "start": 26.56,
+    "end": 26.84
+  },
+  {
+    "word": "bantal",
+    "start": 26.84,
+    "end": 27.3
+  },
+  {
+    "word": "tidur",
+    "start": 28.12,
+    "end": 28.68
+  },
+  {
+    "word": "dulu",
+    "start": 28.68,
+    "end": 28.92
+  },
+  {
+    "word": "besok",
+    "start": 29.54,
+    "end": 29.86
+  },
+  {
+    "word": "lanjut",
+    "start": 29.86,
+    "end": 30.14
+  },
+  {
+    "word": "pura",
+    "start": 30.14,
+    "end": 30.4
+  },
+  {
+    "word": "pura",
+    "start": 30.4,
+    "end": 30.54
+  },
+  {
+    "word": "penuh",
+    "start": 30.54,
+    "end": 30.76
+  },
+  {
+    "word": "lagi",
+    "start": 30.76,
+    "end": 31.04
+  }
+]

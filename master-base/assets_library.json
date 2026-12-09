@@ -212,6 +212,32 @@
       "eyeLookY": 3.0,
       "earDroop": 0.6,
       "smile": -0.4
+    },
+    "meleleh_lantai": {
+      "yOffset": 80,
+      "tilt": 0.15,
+      "slouchH": 35,
+      "sitBlend": 0.8,
+      "sprawlBlend": 1.0,
+      "lidDrop": 0.85,
+      "pupilR": 3.8,
+      "eyeLookX": -0.1,
+      "eyeLookY": -3.0,
+      "earDroop": 0.5,
+      "smile": 0.1
+    },
+    "tatap_layar": {
+      "yOffset": 0,
+      "tilt": 0.02,
+      "slouchH": 8,
+      "sitBlend": 0.2,
+      "sprawlBlend": 0.0,
+      "lidDrop": 0.2,
+      "pupilR": 5.0,
+      "eyeLookX": 0.0,
+      "eyeLookY": 0.5,
+      "earDroop": 0.0,
+      "smile": 0.4
     }
   },
   "shots": {
@@ -423,6 +449,45 @@
         "r": 8,
         "fill": "#bdb2ff",
         "width": 4.0
+      }
+    ],
+    "jam_dinding": [
+      {
+        "type": "circle",
+        "anchor": "top",
+        "x": 0,
+        "y": 120,
+        "w": 70,
+        "h": 70,
+        "r": 35,
+        "fill": "#ffffff",
+        "width": 3.0
+      }
+    ],
+    "komen_melayang": [
+      {
+        "type": "rect",
+        "anchor": "center",
+        "x": 120,
+        "y": -150,
+        "w": 180,
+        "h": 50,
+        "r": 12,
+        "fill": "#f0f0f0",
+        "width": 2.0
+      }
+    ],
+    "bantal_selimut": [
+      {
+        "type": "rect",
+        "anchor": "ground",
+        "x": -100,
+        "y": -20,
+        "w": 140,
+        "h": 70,
+        "r": 20,
+        "fill": "#e6f2ff",
+        "width": 3.0
       }
     ]
   }

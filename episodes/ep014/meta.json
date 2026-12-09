@@ -1,0 +1,14 @@
+{
+  "episodeNum": "014",
+  "episodeTitle": "HUJAN & SCROLL TENGAH MALAM",
+  "voDurationSec": 32.136,
+  "fps": 30,
+  "ttsEngine": "edge-tts:id-ID-ArdiNeural",
+  "addedAssets": [
+    "POSE:meleleh_lantai",
+    "POSE:tatap_layar",
+    "PROP:jam_dinding",
+    "PROP:komen_melayang",
+    "PROP:bantal_selimut"
+  ]
+}
