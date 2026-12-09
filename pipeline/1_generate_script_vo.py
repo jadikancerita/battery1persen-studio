@@ -26,6 +26,22 @@ VALID_PROPS = {
     "bantal_selimut", "jam_dinding", "komen_melayang",
 }
 
+POSE_ALIASES = {
+    "meleleh_lantai": "tepar_kasur",
+    "berdiri": "duduk_santai",
+    "berdiri_ayun": "kluntrak_kluntruk",
+    "terbang": "ngambang_pasrah",
+    "terbang_pelan": "ngambang_pasrah",
+    "terbang_cepat": "ngambang_pasrah",
+    "terbang_apung": "ngambang_pasrah",
+}
+SHOT_ALIASES = {
+    "medium_follow": "medium",
+    "closeup_deadpan": "closeup_face",
+    "overthink_dutch": "dolly_tilt",
+    "low_floor_melt": "low_floor",
+}
+
 GEMINI_SYSTEM_PROMPT = """Kamu adalah penulis naskah serial animasi vertikal "battery1persen".
 TUGAS: Hasilkan HANYA teks naskah (script.md) sesuai kontrak ketat di bawah.
 DILARANG membuat HTML, CSS, SVG, gambar, kode canvas, JSON, atau timestamp SRT.
@@ -51,6 +67,31 @@ ATURAN GAYA & STRUKTUR:
 6. Keluarkan naskah mentah saja tanpa blok markdown ```."""
 
 
+def normalize_external_script(raw_text: str) -> str:
+    out_lines: list[str] = []
+    for raw_line in raw_text.splitlines():
+        line = raw_line.strip()
+        if not line:
+            continue
+        if line.upper().startswith("VOICE CHARACTER:"):
+            continue
+        if re.match(r"^(\[(EMOTION|DELIVERY|PACE|PITCH|INTENSITY):[^\]]+\]\s*)+$", line, re.IGNORECASE):
+            continue
+        dir_m = re.match(
+            r"^\[POSE:\s*([a-z0-9_]+)\]\s*\[SHOT:\s*([a-z0-9_]+)\]\s*\[BG:\s*([a-z0-9_]+)\]\s*\[PROP:\s*([a-z0-9_]+)\]$",
+            line,
+            re.IGNORECASE,
+        )
+        if dir_m:
+            pose, shot, bg, prop = [g.lower() for g in dir_m.groups()]
+            pose = POSE_ALIASES.get(pose, pose)
+            shot = SHOT_ALIASES.get(shot, shot)
+            out_lines.append(f"[POSE: {pose}] [SHOT: {shot}] [BG: {bg}] [PROP: {prop}]")
+            continue
+        out_lines.append(line)
+    return "\n".join(out_lines)
+
+
 def validate_script_contract(script_text: str) -> list[str]:
     errors: list[str] = []
     lines = [l.strip() for l in script_text.splitlines() if l.strip()]
@@ -70,7 +111,7 @@ def validate_script_contract(script_text: str) -> list[str]:
             cur_seg = seg_m.group(1)
             continue
 
-        if re.match(r"^\[(PAUSE|INHALE|EXHALE|CHUCKLE)(?::[^\]]+)?\]$", line, re.IGNORECASE):
+        if re.match(r"^\[(PAUSE|INHALE|EXHALE|CHUCKLE|MURMUR|SIGH|SNEEZE)(?::[^\]]+)?\]$", line, re.IGNORECASE):
             continue
 
         dir_m = re.match(
@@ -122,7 +163,7 @@ def generate_script_with_gemini(topic: str, ep_num: str) -> str:
     prompt = f"Buat naskah Episode #{ep_num} dengan topik: {topic}"
     last_errors: list[str] = []
 
-    for attempt in range(3):  # 1 percobaan awal + maksimal 2x retry
+    for attempt in range(3):
         user_msg = prompt
         if last_errors:
             user_msg += (
@@ -270,7 +311,8 @@ def main() -> None:
     meta_out = os.path.join(args.outdir, "meta.json")
 
     if args.script_file and os.path.isfile(args.script_file):
-        script_text = open(args.script_file, encoding="utf-8").read().strip()
+        raw_script = open(args.script_file, encoding="utf-8").read().strip()
+        script_text = normalize_external_script(raw_script)
         errs = validate_script_contract(script_text)
         if errs:
             raise RuntimeError(f"script-file eksternal melanggar kontrak enum: {errs}")

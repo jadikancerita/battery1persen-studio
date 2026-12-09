@@ -5,249 +5,129 @@ import time
 import requests
 
 
-def load_env_file(path: str) -> None:
+def load_dotenv(path: str = ".env") -> None:
     if not os.path.isfile(path):
         return
-    with open(path, encoding="utf-8") as fh:
-        for raw in fh:
-            line = raw.strip()
-            if not line or line.startswith("#"):
-                continue
-            if line.startswith("export "):
-                line = line[7:].strip()
-            if "=" not in line:
+    with open(path, encoding="utf-8") as f:
+        for line in f:
+            line = line.strip()
+            if not line or line.startswith("#") or "=" not in line:
                 continue
             k, v = line.split("=", 1)
-            k = k.strip()
-            v = v.strip().strip('"').strip("'")
-            if k and k not in os.environ:
-                os.environ[k] = v
+            os.environ.setdefault(k.strip(), v.strip().strip('"').strip("'"))
 
 
-load_env_file(os.path.expanduser("~/.env_bot"))
+load_dotenv()
 
-TELEGRAM_TOKEN = (os.environ.get("TELEGRAM_BOT_TOKEN") or "").strip()
-ALLOWED_CHAT_ID = (os.environ.get("TELEGRAM_CHAT_ID") or "").strip()
-GITHUB_REPO = (os.environ.get("GITHUB_REPO") or "jadikancerita/battery1persen-studio").strip()
-GITHUB_REF = (os.environ.get("GITHUB_REF") or "main").strip()
-GITHUB_TOKEN = (os.environ.get("GITHUB_PAT") or os.environ.get("GH_TOKEN") or "").strip()
+BOT_TOKEN = os.environ.get("TELEGRAM_BOT_TOKEN", "").strip()
+GH_TOKEN = os.environ.get("GITHUB_TOKEN", "").strip()
+GH_REPO = os.environ.get("GITHUB_REPO", "jadikancerita/battery1persen-studio").strip()
 
-TG_BASE = f"https://api.telegram.org/bot{TELEGRAM_TOKEN}"
-GH_BASE = f"https://api.github.com/repos/{GITHUB_REPO}"
+if not BOT_TOKEN or not GH_TOKEN:
+    raise RuntimeError("Pastikan TELEGRAM_BOT_TOKEN dan GITHUB_TOKEN sudah diatur di environment atau .env")
 
-
-def gh_headers() -> dict:
-    h = {
-        "Accept": "application/vnd.github+json",
-        "X-GitHub-Api-Version": "2022-11-28",
-    }
-    if GITHUB_TOKEN:
-        h["Authorization"] = f"Bearer {GITHUB_TOKEN}"
-    return h
+TG_API = f"[https://api.telegram.org/bot](https://api.telegram.org/bot){BOT_TOKEN}"
+GH_API = f"[https://api.github.com/repos/](https://api.github.com/repos/){GH_REPO}"
+GH_HEADERS = {
+    "Authorization": f"Bearer {GH_TOKEN}",
+    "Accept": "application/vnd.github+json",
+    "X-GitHub-Api-Version": "2022-11-28",
+}
 
 
 def tg_send(chat_id: int | str, text: str) -> None:
-    if not TELEGRAM_TOKEN:
-        return
-    try:
-        requests.post(
-            f"{TG_BASE}/sendMessage",
-            json={"chat_id": chat_id, "text": text[:4000]},
-            timeout=20,
-        )
-    except Exception as exc:
-        print(f"[WARN] Gagal kirim pesan Telegram: {exc}")
+    requests.post(f"{TG_API}/sendMessage", json={"chat_id": chat_id, "text": text}, timeout=20)
 
 
-def save_script_to_repo(ep_id: str, script_text: str) -> tuple[bool, str]:
-    clean_ep = re.sub(r"[^A-Za-z0-9_-]", "", ep_id)
-    repo_path = f"episodes/ep{clean_ep}/script.md"
-    url = f"{GH_BASE}/contents/{repo_path}"
-    headers = gh_headers()
+def upload_repo_file(repo_path: str, content_str: str, message: str) -> None:
+    url = f"{GH_API}/contents/{repo_path}"
     sha = None
-    try:
-        get_resp = requests.get(url, headers=headers, params={"ref": GITHUB_REF}, timeout=20)
-        if get_resp.status_code == 200:
-            sha = get_resp.json().get("sha")
-    except Exception as exc:
-        return False, f"Gagal cek file naskah di GitHub: {exc}"
-
+    r_get = requests.get(url, headers=GH_HEADERS, timeout=20)
+    if r_get.status_code == 200:
+        sha = r_get.json().get("sha")
     payload = {
-        "message": f"chore(ep{clean_ep}): update script.md from telegram",
-        "content": base64.b64encode((script_text.strip() + "\n").encode("utf-8")).decode("ascii"),
-        "branch": GITHUB_REF,
+        "message": message,
+        "content": base64.b64encode(content_str.encode("utf-8")).decode("ascii"),
+        "branch": "main",
     }
     if sha:
         payload["sha"] = sha
-
-    put_resp = requests.put(url, headers=headers, json=payload, timeout=25)
-    if put_resp.status_code in (200, 201):
-        return True, repo_path
-    return False, f"Gagal simpan `{repo_path}` ke GitHub (HTTP {put_resp.status_code}): {put_resp.text[:200]}"
+    r_put = requests.put(url, headers=GH_HEADERS, json=payload, timeout=30)
+    if r_put.status_code not in (200, 201):
+        raise RuntimeError(f"Gagal upload {repo_path} ({r_put.status_code}): {r_put.text}")
 
 
-def trigger_produce_workflow(
-    episode_id: str,
-    topic: str,
-    chat_id: int | str,
-    script_repo_path: str = "",
-) -> tuple[bool, str]:
-    if not GITHUB_TOKEN:
-        return False, "GITHUB_PAT atau GH_TOKEN belum diatur di environment / ~/.env_bot."
-    url = f"{GH_BASE}/dispatches"
-    payload = {
-        "event_type": "produce_episode",
-        "client_payload": {
-            "episode_id": str(episode_id).strip(),
-            "topic": str(topic).strip(),
-            "chat_id": str(chat_id),
-            "script_repo_path": script_repo_path,
-        },
-    }
-    resp = requests.post(url, headers=gh_headers(), json=payload, timeout=20)
-    if resp.status_code in (200, 201, 204):
-        return True, f"Workflow dipicu otomatis untuk Ep. #{episode_id} (topik: {topic})."
-    return False, f"Gagal memicu GitHub Actions (HTTP {resp.status_code}): {resp.text[:220]}"
-
-
-def get_latest_runs(limit: int = 3) -> str:
-    if not GITHUB_TOKEN:
-        return "GITHUB_PAT / GH_TOKEN belum diatur."
-    resp = requests.get(
-        f"{GH_BASE}/actions/runs",
-        headers=gh_headers(),
-        params={"per_page": limit},
+def trigger_dispatch(payload: dict) -> None:
+    r = requests.post(
+        f"{GH_API}/dispatches",
+        headers=GH_HEADERS,
+        json={"event_type": "produce_episode", "client_payload": payload},
         timeout=20,
     )
-    if resp.status_code != 200:
-        return f"Gagal ambil status run (HTTP {resp.status_code}): {resp.text[:180]}"
-    runs = resp.json().get("workflow_runs") or []
-    if not runs:
-        return "Belum ada workflow run di repositori."
-    lines = []
-    for r in runs:
-        lines.append(
-            f"• Run #{r.get('run_number')} | status={r.get('status')} | hasil={r.get('conclusion') or '-'} | {r.get('name')}"
-        )
-    return "\n".join(lines)
-
-
-def parse_command(text: str) -> dict | None:
-    stripped = (text or "").strip()
-    if not stripped:
-        return None
-
-    if re.match(r"^/status(?:@\w+)?\s*$", stripped, re.IGNORECASE):
-        return {"cmd": "status"}
-
-    # Format: /produksi 014 | topik: hujan deras
-    m_prod = re.match(r"^/produksi(?:@\w+)?\s+(\S+)(?:\s+([\s\S]+))?$", stripped, re.IGNORECASE)
-    if m_prod:
-        ep_id = m_prod.group(1).strip()
-        tail = (m_prod.group(2) or "").strip()
-        topik_m = re.search(r"topik\s*:\s*(.+)", tail, re.IGNORECASE)
-        clean_tail = re.sub(r"^\|\s*", "", tail).strip()
-        topic = (
-            topik_m.group(1).strip()
-            if topik_m
-            else (clean_tail if clean_tail else f"episode {ep_id}")
-        )
-        return {"cmd": "produce", "episode_id": ep_id, "topic": topic[:140], "script_text": ""}
-
-    # Format: /naskah 014\n<isi naskah multi-baris> atau /naskah 014 | topik: ...
-    m_naskah = re.match(r"^/naskah(?:@\w+)?\s+(\S+)(?:\s+([\s\S]+))?$", stripped, re.IGNORECASE)
-    if m_naskah:
-        ep_id = m_naskah.group(1).strip()
-        body = (m_naskah.group(2) or "").strip()
-        topik_m = re.search(r"(?:^|\n)\s*(?:\|\s*)?topik\s*:\s*(.+)", body, re.IGNORECASE)
-        judul_m = re.search(r"^#\s*EPISODE\s+\S+\s*[—–-]\s*(.+)$", body, re.MULTILINE | re.IGNORECASE)
-        if topik_m:
-            topic = topik_m.group(1).strip()
-        elif judul_m:
-            topic = judul_m.group(1).strip()
-        elif body:
-            topic = body.splitlines()[0].strip()
-        else:
-            topic = f"episode {ep_id}"
-        has_script = bool(re.search(r"(SEGMENT\s+\d|\"[^\"]+\"|\[POSE:)", body, re.IGNORECASE))
-        return {
-            "cmd": "produce",
-            "episode_id": ep_id,
-            "topic": topic[:140],
-            "script_text": body if has_script else "",
-        }
-
-    return None
+    if r.status_code != 204:
+        raise RuntimeError(f"Gagal repository_dispatch ({r.status_code}): {r.text}")
 
 
 def handle_message(msg: dict) -> None:
-    chat = msg.get("chat") or {}
-    chat_id = chat.get("id")
-    if chat_id is None:
-        return
-    if ALLOWED_CHAT_ID and str(chat_id) != str(ALLOWED_CHAT_ID):
+    chat_id = msg["chat"]["id"]
+    text = (msg.get("text") or "").strip()
+    if not text:
         return
 
-    text = msg.get("text") or ""
-    parsed = parse_command(text)
-    if not parsed:
+    m_naskah = re.match(r"^/naskah(?:@\w+)?\s+(\d+)\s*([\s\S]+)$", text, re.IGNORECASE)
+    if m_naskah:
+        ep = m_naskah.group(1).zfill(3)
+        script_body = m_naskah.group(2).strip()
+        title_m = re.search(r"^#\s*EPISODE\s*\d+\s*[—–-]\s*(.+)$", script_body, re.MULTILINE | re.IGNORECASE)
+        topic = title_m.group(1).strip() if title_m else f"Episode {ep}"
+        repo_script_path = f"episodes/ep{ep}/input_script.md"
+
+        tg_send(chat_id, f"📥 Naskah Ep. #{ep} diterima. Mengunggah & memicu render v6 di GitHub Actions...")
+        upload_repo_file(repo_script_path, script_body + "\n", f"chore(ep{ep}): upload input script via telegram")
+        trigger_dispatch({
+            "episode_id": ep,
+            "topic": topic,
+            "script_repo_path": repo_script_path,
+            "chat_id": str(chat_id),
+        })
         return
 
-    if parsed["cmd"] == "status":
-        tg_send(chat_id, get_latest_runs(3))
+    m_prod = re.match(r"^/produksi(?:@\w+)?\s+(\d+)(?:\s+(.+))?$", text, re.IGNORECASE)
+    if m_prod:
+        ep = m_prod.group(1).zfill(3)
+        topic = (m_prod.group(2) or "hujan deras lupa angkat jemuran").strip()
+        tg_send(chat_id, f"🎬 Memicu produksi otomatis Ep. #{ep} ({topic})...")
+        trigger_dispatch({
+            "episode_id": ep,
+            "topic": topic,
+            "chat_id": str(chat_id),
+        })
         return
 
-    ep_id = parsed["episode_id"]
-    topic = parsed["topic"]
-    script_text = parsed["script_text"]
-    script_repo_path = ""
-
-    if script_text:
-        tg_send(chat_id, f"📝 Menyimpan naskah Ep. #{ep_id} ke GitHub...")
-        ok_save, save_info = save_script_to_repo(ep_id, script_text)
-        if not ok_save:
-            tg_send(chat_id, f"❌ {save_info}")
-            return
-        script_repo_path = save_info
-
-    ok, info = trigger_produce_workflow(
-        episode_id=ep_id,
-        topic=topic,
-        chat_id=chat_id,
-        script_repo_path=script_repo_path,
-    )
-    tg_send(chat_id, f"✅ {info}" if ok else f"❌ {info}")
+    if text.startswith("/start") or text.startswith("/help"):
+        tg_send(
+            chat_id,
+            "Perintah tersedia:\n"
+            "1. /naskah 015 # EPISODE 015 — JUDUL\\n<isi naskah>\n"
+            "2. /produksi 015 <topik episode>"
+        )
 
 
-def run_polling() -> None:
-    if not TELEGRAM_TOKEN:
-        raise RuntimeError("TELEGRAM_BOT_TOKEN belum diatur di environment atau ~/.env_bot.")
-    print(f"[BOT] Aktif memantau Telegram untuk repo {GITHUB_REPO} ({GITHUB_REF})...")
+def main() -> None:
+    print("[BOT] Telegram bot aktif mendengarkan /naskah & /produksi...")
     offset = 0
     while True:
         try:
-            resp = requests.get(
-                f"{TG_BASE}/getUpdates",
-                params={"offset": offset, "timeout": 25},
-                timeout=35,
-            )
-            if resp.status_code != 200:
-                print(f"[WARN] Telegram getUpdates HTTP {resp.status_code}: {resp.text[:160]}")
-                time.sleep(4)
-                continue
-            data = resp.json()
-            for upd in data.get("result") or []:
-                offset = int(upd["update_id"]) + 1
-                msg = upd.get("message") or upd.get("edited_message")
-                if msg:
-                    handle_message(msg)
-        except KeyboardInterrupt:
-            print("\n[BOT] Dihentikan.")
-            break
+            r = requests.get(f"{TG_API}/getUpdates", params={"offset": offset, "timeout": 30}, timeout=40)
+            data = r.json()
+            for upd in data.get("result", []):
+                offset = upd["update_id"] + 1
+                if "message" in upd:
+                    handle_message(upd["message"])
         except Exception as exc:
-            print(f"[WARN] Loop polling error: {exc}")
-            time.sleep(4)
+            print(f"[BOT ERR] {exc}")
+            time.sleep(3)
 
 
 if __name__ == "__main__":
-    run_polling()
+    main()
