@@ -1,52 +1,134 @@
 name: Produce battery1persen Episode
+
 on:
   repository_dispatch:
     types: [produce_episode]
   workflow_dispatch:
     inputs:
-      episode_id: { required: true, default: "013" }
-      topic: { required: false, default: "hujan deras lupa angkat jemuran" }
-      script_repo_path: { required: false, default: "" }
-      vo_repo_path: { required: false, default: "" }
-      chat_id: { required: false, default: "" }
+      episode_id:
+        description: 'Nomor episode (contoh: 016)'
+        required: true
+        default: '016'
+      topic:
+        description: 'Judul / topik episode'
+        required: false
+        default: 'hujan deras lupa angkat jemuran'
+      script_repo_path:
+        description: 'Path file .md di repo (opsional)'
+        required: false
+        default: ''
+      vo_repo_path:
+        description: 'Path file audio VO di repo (opsional)'
+        required: false
+        default: ''
+      chat_id:
+        description: 'Telegram Chat ID (opsional)'
+        required: false
+        default: ''
+
 permissions:
   contents: write
+
+env:
+  RAW_EP: ${{ github.event.client_payload.episode_id || inputs.episode_id || '016' }}
+  TOPIC: ${{ github.event.client_payload.topic || inputs.topic || 'hujan deras lupa angkat jemuran' }}
+  MD_IN: ${{ github.event.client_payload.script_repo_path || inputs.script_repo_path || '' }}
+  VO_IN: ${{ github.event.client_payload.vo_repo_path || inputs.vo_repo_path || '' }}
+  CID: ${{ github.event.client_payload.chat_id || inputs.chat_id || secrets.TELEGRAM_CHAT_ID }}
+  GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+  TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+  TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+
 jobs:
   build:
     runs-on: ubuntu-latest
-    env:
-      EP: ${{ github.event.client_payload.episode_id || github.event.inputs.episode_id }}
-      TOPIC: ${{ github.event.client_payload.topic || github.event.inputs.topic }}
-      MD_IN: ${{ github.event.client_payload.script_repo_path || github.event.inputs.script_repo_path || '' }}
-      VO_IN: ${{ github.event.client_payload.vo_repo_path || github.event.inputs.vo_repo_path || '' }}
-      CID: ${{ github.event.client_payload.chat_id || github.event.inputs.chat_id || secrets.TELEGRAM_CHAT_ID }}
-      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-      TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
-      TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with: { python-version: "3.11" }
-      - uses: actions/setup-node@v4
-        with: { node-version: "20" }
-      - run: |
-          sudo apt-get update && sudo apt-get install -y ffmpeg
-          pip install -r pipeline/requirements.txt
-          npm --prefix pipeline install
-          npx --prefix pipeline playwright install chromium --with-deps
-      - run: python pipeline/6_telegram_notify.py --status started --episode "$EP" --chat-id "$CID"
-      - run: python pipeline/1_generate_script_vo.py --episode "$EP" --topic "$TOPIC" --script-file "$MD_IN" --vo-file "$VO_IN" --outdir "episodes/ep$EP"
-      - run: python pipeline/2_subtitle_engine.py --wav "episodes/ep$EP/vo.wav" --meta "episodes/ep$EP/meta.json" --outdir "episodes/ep$EP"
-      - run: python pipeline/3_validate_sync.py --outdir "episodes/ep$EP"
-      - run: node pipeline/4_render_frames.js --html "master-base/index.html" --outdir "episodes/ep$EP"
-      - run: bash pipeline/5_mux_ffmpeg.sh "$EP" "episodes/ep$EP"
-      - run: |
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Install FFmpeg, Python & Playwright dependencies
+        run: |
+          sudo apt-get update && sudo apt-get install -y ffmpeg fonts-noto-core
+          python -m pip install --upgrade pip
+          if [ -f pipeline/requirements.txt ]; then
+            pip install -r pipeline/requirements.txt
+          fi
+          pip install google-genai faster-whisper numpy scipy soundfile
+          if [ -f pipeline/package.json ]; then
+            npm --prefix pipeline install
+            npx --prefix pipeline playwright install --with-deps chromium
+          fi
+
+      - name: Notify Telegram (Started)
+        run: |
+          EP=$(printf "%03d" "$((10#$RAW_EP))")
+          python pipeline/6_telegram_notify.py --status started --episode "$EP" --chat-id "$CID"
+
+      - name: Run Production Pipeline (1 to 5)
+        run: |
+          set -o pipefail
+          EP=$(printf "%03d" "$((10#$RAW_EP))")
+          OUTDIR="episodes/ep$EP"
+          mkdir -p "$OUTDIR"
+          LOG_FILE="$OUTDIR/pipeline.log"
+          rm -f "$OUTDIR/validation_error.txt" "$LOG_FILE"
+
+          run_step() {
+            local label="$1"
+            shift
+            echo "=== [$label] ===" | tee -a "$LOG_FILE"
+            if ! "$@" 2>&1 | tee -a "$LOG_FILE"; then
+              if [ ! -f "$OUTDIR/validation_error.txt" ]; then
+                printf "Gagal pada tahap: %s\n\n%s" "$label" "$(tail -n 25 "$LOG_FILE")" > "$OUTDIR/validation_error.txt"
+              fi
+              exit 1
+            fi
+          }
+
+          run_step "1_generate_script_vo" python pipeline/1_generate_script_vo.py \
+            --episode "$EP" --topic "$TOPIC" --script-file "$MD_IN" --vo-file "$VO_IN" --outdir "$OUTDIR"
+
+          run_step "2_subtitle_engine" python pipeline/2_subtitle_engine.py \
+            --wav "$OUTDIR/vo.wav" --meta "$OUTDIR/meta.json" --outdir "$OUTDIR"
+
+          run_step "3_validate_sync" python pipeline/3_validate_sync.py \
+            --outdir "$OUTDIR"
+
+          run_step "4_render_frames" node pipeline/4_render_frames.js \
+            --html "master-base/index.html" --outdir "$OUTDIR"
+
+          run_step "5_mux_ffmpeg" bash pipeline/5_mux_ffmpeg.sh "$EP" "$OUTDIR"
+
+      - name: Commit & Push Episode Outputs
+        run: |
+          EP=$(printf "%03d" "$((10#$RAW_EP))")
           git config user.name "battery1persen-bot"
-          git config user.email "bot@users.noreply.github.com"
-          git add "episodes/ep$EP/"
-          git commit -m "chore(ep$EP): produce pixel-identical v6 episode" || true
-          git pull --rebase origin main || true
-          git push
-      - run: python pipeline/6_telegram_notify.py --status success --episode "$EP" --outdir "episodes/ep$EP" --chat-id "$CID"
-      - if: failure()
-        run: python pipeline/6_telegram_notify.py --status failed --episode "$EP" --outdir "episodes/ep$EP" --chat-id "$CID"
+          git config user.email "bot@battery1persen.local"
+          git add "episodes/ep$EP"
+          if ! git diff --cached --quiet; then
+            git commit -m "chore(ep$EP): archive rendered episode assets"
+            git pull --rebase origin main
+            git push origin main
+          fi
+
+      - name: Notify Telegram (Success)
+        if: success()
+        run: |
+          EP=$(printf "%03d" "$((10#$RAW_EP))")
+          python pipeline/6_telegram_notify.py --status success --episode "$EP" --outdir "episodes/ep$EP" --chat-id "$CID"
+
+      - name: Notify Telegram (Failed)
+        if: failure()
+        run: |
+          EP=$(printf "%03d" "$((10#$RAW_EP))")
+          python pipeline/6_telegram_notify.py --status failed --episode "$EP" --outdir "episodes/ep$EP" --chat-id "$CID"
