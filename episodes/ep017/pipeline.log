@@ -1,0 +1,96 @@
+=== [1_generate_script_vo] ===
+ffmpeg version 8.0.1-3ubuntu2 Copyright (c) 2000-2025 the FFmpeg developers
+  built with gcc 15 (Ubuntu 15.2.0-13ubuntu3)
+  configuration: --prefix=/usr --extra-version=3ubuntu2 --toolchain=hardened --libdir=/usr/lib/x86_64-linux-gnu --incdir=/usr/include/x86_64-linux-gnu --arch=amd64 --enable-gpl --disable-stripping --disable-pocketsphinx --disable-libcaca --disable-libmfx --disable-omx --enable-gnutls --enable-libaom --enable-libass --enable-libbs2b --enable-libcdio --enable-libcodec2 --enable-libdav1d --enable-libflite --enable-libfontconfig --enable-libfreetype --enable-libfribidi --enable-libglslang --enable-libgme --enable-libgsm --enable-libharfbuzz --enable-libmp3lame --enable-libmysofa --enable-libopenjpeg --enable-libopenmpt --enable-libopus --enable-librubberband --enable-libshine --enable-libsnappy --enable-libsoxr --enable-libspeex --enable-libtheora --enable-libtwolame --enable-libvidstab --enable-libvorbis --enable-libvpx --enable-libwebp --enable-libx265 --enable-libxml2 --enable-libxvid --enable-libzimg --enable-openal --enable-opencl --enable-opengl --disable-sndio --enable-libvpl --enable-libdc1394 --enable-libdrm --enable-libiec61883 --enable-chromaprint --enable-frei0r --enable-ladspa --enable-libbluray --enable-libdvdnav --enable-libdvdread --enable-libjack --enable-libjxl --enable-libpulse --enable-librabbitmq --enable-librist --enable-libsrt --enable-libssh --enable-libsvtav1 --enable-libx264 --enable-libzmq --enable-libzvbi --enable-lv2 --enable-sdl2 --enable-libplacebo --enable-librav1e --enable-librsvg --enable-shared
+  libavutil      60.  8.100 / 60.  8.100
+  libavcodec     62. 11.100 / 62. 11.100
+  libavformat    62.  3.100 / 62.  3.100
+  libavdevice    62.  1.100 / 62.  1.100
+  libavfilter    11.  4.100 / 11.  4.100
+  libswscale      9.  1.100 /  9.  1.100
+  libswresample   6.  1.100 /  6.  1.100
+[aist#0:0/pcm_s16le @ 0x5bf5e4792400] Guessed Channel Layout: mono
+Input #0, wav, from 'episodes/ep017/input_vo.wav':
+  Duration: 00:00:42.89, bitrate: 384 kb/s
+  Stream #0:0: Audio: pcm_s16le ([1][0][0][0] / 0x0001), 24000 Hz, mono, s16, 384 kb/s
+Stream mapping:
+  Stream #0:0 -> #0:0 (pcm_s16le (native) -> pcm_s16le (native))
+Press [q] to stop, [?] for help
+Output #0, wav, to 'episodes/ep017/vo.wav.norm.wav':
+  Metadata:
+    ISFT            : Lavf62.3.100
+  Stream #0:0: Audio: pcm_s16le ([1][0][0][0] / 0x0001), 44100 Hz, mono, s16, 705 kb/s
+    Metadata:
+      encoder         : Lavc62.11.100 pcm_s16le
+[out#0/wav @ 0x5bf5e479e7c0] video:0KiB audio:3694KiB subtitle:0KiB other streams:0KiB global headers:0KiB muxing overhead: 0.002062%
+size=    3694KiB time=00:00:42.89 bitrate= 705.6kbits/s speed=4.9e+03x elapsed=0:00:00.00    
+[OK] Ep.017 (HUJAN & SCROLL TENGAH MALAM): voDurationSec=42.89s, totalFrames=1287, tts=google-ai-studio-riko
+=== [2_subtitle_engine] ===
+Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+[0;93m2026-12-09 19:37:45.521806849 [W:onnxruntime:Default, device_discovery.cc:95 GetPciBusId] Skipping pci_bus_id for PCI path at "/sys/devices/LNXSYSTM:00/LNXSYBUS:00/ACPI0004:00/MSFT1000:00/5620e0c7-8062-4dce-aeb7-520c7ef76171" because filename "5620e0c7-8062-4dce-aeb7-520c7ef76171" did not match expected pattern of [0-9a-f]+:[0-9a-f]+:[0-9a-f]+[.][0-9a-f]+[m
+[OK] ASR selesai: 17 cues, 73 words (timestamp immutable)
+=== [3_validate_sync] ===
+[PASS] Gate Validasi Lulus 1:1 (1287 frames @ 30fps)
+=== [4_render_frames] ===
+[OK] Render deterministik 540x960 selesai: 1287 PNG frames
+=== [5_mux_ffmpeg] ===
+ffmpeg version 8.0.1-3ubuntu2 Copyright (c) 2000-2025 the FFmpeg developers
+  built with gcc 15 (Ubuntu 15.2.0-13ubuntu3)
+  configuration: --prefix=/usr --extra-version=3ubuntu2 --toolchain=hardened --libdir=/usr/lib/x86_64-linux-gnu --incdir=/usr/include/x86_64-linux-gnu --arch=amd64 --enable-gpl --disable-stripping --disable-pocketsphinx --disable-libcaca --disable-libmfx --disable-omx --enable-gnutls --enable-libaom --enable-libass --enable-libbs2b --enable-libcdio --enable-libcodec2 --enable-libdav1d --enable-libflite --enable-libfontconfig --enable-libfreetype --enable-libfribidi --enable-libglslang --enable-libgme --enable-libgsm --enable-libharfbuzz --enable-libmp3lame --enable-libmysofa --enable-libopenjpeg --enable-libopenmpt --enable-libopus --enable-librubberband --enable-libshine --enable-libsnappy --enable-libsoxr --enable-libspeex --enable-libtheora --enable-libtwolame --enable-libvidstab --enable-libvorbis --enable-libvpx --enable-libwebp --enable-libx265 --enable-libxml2 --enable-libxvid --enable-libzimg --enable-openal --enable-opencl --enable-opengl --disable-sndio --enable-libvpl --enable-libdc1394 --enable-libdrm --enable-libiec61883 --enable-chromaprint --enable-frei0r --enable-ladspa --enable-libbluray --enable-libdvdnav --enable-libdvdread --enable-libjack --enable-libjxl --enable-libpulse --enable-librabbitmq --enable-librist --enable-libsrt --enable-libssh --enable-libsvtav1 --enable-libx264 --enable-libzmq --enable-libzvbi --enable-lv2 --enable-sdl2 --enable-libplacebo --enable-librav1e --enable-librsvg --enable-shared
+  libavutil      60.  8.100 / 60.  8.100
+  libavcodec     62. 11.100 / 62. 11.100
+  libavformat    62.  3.100 / 62.  3.100
+  libavdevice    62.  1.100 / 62.  1.100
+  libavfilter    11.  4.100 / 11.  4.100
+  libswscale      9.  1.100 /  9.  1.100
+  libswresample   6.  1.100 /  6.  1.100
+Input #0, image2, from 'episodes/ep017/frames/frame_%06d.png':
+  Duration: 00:00:42.90, start: 0.000000, bitrate: N/A
+  Stream #0:0: Video: png, rgba(pc, gbr/unknown/unknown), 540x960, 30 fps, 30 tbr, 30 tbn
+[aist#1:0/pcm_s16le @ 0x5a19f7289640] Guessed Channel Layout: mono
+Input #1, wav, from 'episodes/ep017/vo.wav':
+  Metadata:
+    encoder         : Lavf62.3.100
+  Duration: 00:00:42.89, bitrate: 705 kb/s
+  Stream #1:0: Audio: pcm_s16le ([1][0][0][0] / 0x0001), 44100 Hz, mono, s16, 705 kb/s
+Stream mapping:
+  Stream #0:0 -> #0:0 (png (native) -> h264 (libx264))
+  Stream #1:0 -> #0:1 (pcm_s16le (native) -> aac (native))
+Press [q] to stop, [?] for help
+[libx264 @ 0x5a19f728a2c0] using cpu capabilities: MMX2 SSE2Fast SSSE3 SSE4.2 AVX FMA3 BMI2 AVX2 AVX512
+[libx264 @ 0x5a19f728a2c0] profile High, level 3.1, 4:2:0, 8-bit
+[libx264 @ 0x5a19f728a2c0] 264 - core 165 - H.264/MPEG-4 AVC codec - Copyleft 2003-2025 - http://www.videolan.org/x264.html - options: cabac=1 ref=3 deblock=1:0:0 analyse=0x3:0x113 me=hex subme=7 psy=1 psy_rd=1.00:0.00 mixed_ref=1 me_range=16 chroma_me=1 trellis=1 8x8dct=1 cqm=0 deadzone=21,11 fast_pskip=1 chroma_qp_offset=-2 threads=6 lookahead_threads=1 sliced_threads=0 nr=0 decimate=1 interlaced=0 bluray_compat=0 constrained_intra=0 bframes=3 b_pyramid=2 b_adapt=1 b_bias=0 direct=1 weightb=1 open_gop=0 weightp=2 keyint=250 keyint_min=25 scenecut=40 intra_refresh=0 rc_lookahead=40 rc=crf mbtree=1 crf=18.0 qcomp=0.60 qpmin=0 qpmax=69 qpstep=4 ip_ratio=1.40 aq=1:1.00
+Output #0, mp4, to 'episodes/ep017/battery1persen_ep017.mp4':
+  Metadata:
+    encoder         : Lavf62.3.100
+  Stream #0:0: Video: h264 (avc1 / 0x31637661), yuv420p(tv, progressive), 540x960, q=2-31, 30 fps, 15360 tbn
+    Metadata:
+      encoder         : Lavc62.11.100 libx264
+    Side data:
+      cpb: bitrate max/min/avg: 0/0/0 buffer size: 0 vbv_delay: N/A
+  Stream #0:1: Audio: aac (LC) (mp4a / 0x6134706D), 44100 Hz, mono, fltp, 192 kb/s
+    Metadata:
+      encoder         : Lavc62.11.100 aac
+frame=  114 fps=0.0 q=24.0 size=     256KiB time=00:00:03.73 bitrate= 561.8kbits/s speed=7.42x elapsed=0:00:00.50    frame=  270 fps=269 q=24.0 size=     512KiB time=00:00:08.93 bitrate= 469.6kbits/s speed= 8.9x elapsed=0:00:01.00    frame=  306 fps=204 q=24.0 size=     512KiB time=00:00:10.13 bitrate= 413.9kbits/s speed=6.74x elapsed=0:00:01.50    frame=  383 fps=191 q=24.0 size=    1024KiB time=00:00:12.70 bitrate= 660.6kbits/s speed=6.34x elapsed=0:00:02.00    frame=  508 fps=203 q=24.0 size=    1280KiB time=00:00:16.86 bitrate= 621.7kbits/s speed=6.73x elapsed=0:00:02.50    frame=  613 fps=204 q=24.0 size=    1792KiB time=00:00:20.36 bitrate= 720.8kbits/s speed=6.78x elapsed=0:00:03.00    frame=  733 fps=209 q=24.0 size=    2048KiB time=00:00:24.36 bitrate= 688.5kbits/s speed=6.95x elapsed=0:00:03.50    frame=  866 fps=216 q=24.0 size=    2560KiB time=00:00:28.80 bitrate= 728.2kbits/s speed=7.19x elapsed=0:00:04.00    frame= 1020 fps=226 q=24.0 size=    2816KiB time=00:00:35.85 bitrate= 643.5kbits/s speed=7.96x elapsed=0:00:04.50    frame= 1215 fps=243 q=24.0 size=    3328KiB time=00:00:42.37 bitrate= 643.4kbits/s speed=8.47x elapsed=0:00:05.00    [mp4 @ 0x5a19f72899c0] Starting second pass: moving the moov atom to the beginning of the file
+[out#0/mp4 @ 0x5a19f72898c0] video:2873KiB audio:874KiB subtitle:0KiB other streams:0KiB global headers:0KiB muxing overhead: 1.245916%
+frame= 1286 fps=249 q=-1.0 Lsize=    3795KiB time=00:00:42.80 bitrate= 726.3kbits/s speed=8.29x elapsed=0:00:05.16    
+[libx264 @ 0x5a19f728a2c0] frame I:7     Avg QP: 6.65  size: 16898
+[libx264 @ 0x5a19f728a2c0] frame P:350   Avg QP:14.06  size:  5178
+[libx264 @ 0x5a19f728a2c0] frame B:929   Avg QP:18.26  size:  1089
+[libx264 @ 0x5a19f728a2c0] consecutive B-frames:  2.6%  2.6%  2.1% 92.7%
+[libx264 @ 0x5a19f728a2c0] mb I  I16..4: 75.8%  9.3% 14.9%
+[libx264 @ 0x5a19f728a2c0] mb P  I16..4:  4.1%  1.4%  0.7%  P16..4:  5.3%  4.4%  3.7%  0.0%  0.0%    skip:80.4%
+[libx264 @ 0x5a19f728a2c0] mb B  I16..4:  0.3%  0.2%  0.0%  B16..8:  6.3%  2.6%  1.0%  direct: 4.9%  skip:84.7%  L0:45.1% L1:40.6% BI:14.3%
+[libx264 @ 0x5a19f728a2c0] 8x8 transform intra:21.6% inter:19.1%
+[libx264 @ 0x5a19f728a2c0] coded y,uvDC,uvAC intra: 8.8% 12.6% 10.2% inter: 2.4% 4.5% 0.6%
+[libx264 @ 0x5a19f728a2c0] i16 v,h,dc,p: 85% 12%  3%  0%
+[libx264 @ 0x5a19f728a2c0] i8 v,h,dc,ddl,ddr,vr,hd,vl,hu: 12% 12% 75%  0%  0%  0%  0%  0%  0%
+[libx264 @ 0x5a19f728a2c0] i4 v,h,dc,ddl,ddr,vr,hd,vl,hu: 28% 33% 23%  2%  3%  3%  3%  2%  3%
+[libx264 @ 0x5a19f728a2c0] i8c dc,h,v,p: 76% 16%  7%  0%
+[libx264 @ 0x5a19f728a2c0] Weighted P-Frames: Y:6.9% UV:6.9%
+[libx264 @ 0x5a19f728a2c0] ref P L0: 59.0%  6.6% 18.4% 15.2%  0.8%
+[libx264 @ 0x5a19f728a2c0] ref B L0: 76.6% 17.0%  6.4%
+[libx264 @ 0x5a19f728a2c0] ref B L1: 91.7%  8.3%
+[libx264 @ 0x5a19f728a2c0] kb/s:549.01
+[aac @ 0x5a19f7875200] Qavg: 62389.945
+[OK] Muxing selesai -> episodes/ep017/battery1persen_ep017.mp4
