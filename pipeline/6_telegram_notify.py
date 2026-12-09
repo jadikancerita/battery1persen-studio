@@ -93,11 +93,10 @@ def main() -> None:
           },
       )
     elif args.status == "success":
-      mp4_candidates = sorted(
-          glob.glob(os.path.join(args.outdir, "*.mp4"))
-      ) if args.outdir else []
-      srt_path = (
-          os.path.join(args.outdir, "subtitles.srt") if args.outdir else ""
+      mp4_candidates = (
+          sorted(glob.glob(os.path.join(args.outdir, "*.mp4")))
+          if args.outdir
+          else []
       )
       if mp4_candidates:
         tg_send_file(
@@ -119,8 +118,6 @@ def main() -> None:
                 ),
             },
         )
-      if srt_path and os.path.isfile(srt_path):
-        tg_send_file(token, chat_id, "document", srt_path)
     elif args.status == "failed":
       err_detail = "Pipeline berhenti di salah satu tahap (cek log Actions)."
       err_file = (
