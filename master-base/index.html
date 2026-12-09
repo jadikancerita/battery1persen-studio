@@ -3,228 +3,301 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>battery1persen · Master Base v6.1</title>
+<title>battery1persen · Master Base Studio v6.2</title>
 <link href="https://fonts.googleapis.com/css2?family=Patrick+Hand&display=swap" rel="stylesheet">
 <style>
-* { box-sizing: border-box; }
-html, body { margin: 0; padding: 0; background: #171615; color: #f3eee4; font-family: 'Patrick Hand', cursive, sans-serif; }
-canvas#stage { display: block; width: 540px; height: 960px; background: #f5e098; }
+*{box-sizing:border-box}html,body{margin:0;padding:0;background:#171615;color:#f3eee4;font-family:'Patrick Hand',cursive,sans-serif}
+.app{max-width:540px;margin:0 auto;padding:10px;display:flex;flex-direction:column;align-items:center;gap:8px}
+canvas#stage{display:block;width:min(88vw,340px);aspect-ratio:9/16;border-radius:16px;border:2px solid #3c3834}
 </style>
 </head>
 <body>
-<div id="syncBadge">SYNC: READY</div>
-<canvas id="stage" width="540" height="960"></canvas>
+<div class="app">
+  <div id="headerTitle" style="color:#f7dc6f;font-size:17px;">battery1persen · Master Base v6.2</div>
+  <canvas id="stage" width="540" height="960"></canvas>
+</div>
 <script>
 (() => {
-  const canvas = document.getElementById('stage'), ctx = canvas.getContext('2d'), W = 540, H = 960;
+  const canvas = document.getElementById('stage'), ctx = canvas.getContext('2d');
+  const W = 540, H = 960;
   const BG_PALETTES = {
-    warm_cream: [245, 224, 152], warm_gold: [247, 220, 111],
-    lavender_night: [212, 198, 228], soft_mint: [186, 224, 202],
-    peach_afternoon: [242, 204, 165], sage_morning: [212, 228, 188]
+    warm_cream:[245,224,152], warm_gold:[247,220,111], lavender_night:[212,198,228],
+    soft_mint:[186,224,202], peach_afternoon:[242,204,165], sage_morning:[212,228,188]
   };
   let ASSET_REGISTRY = {
-    poses: { bungkuk_lelah: { yOffset: 13, tilt: 0.08, slouchH: 22, sitBlend: 0, sprawlBlend: 0, lidDrop: 0.80, pupilR: 4.4, eyeLookX: 0, eyeLookY: 3.0, earDroop: 0.48, smile: 0.25 } },
-    shots: { medium_follow: { zoom: 1.04, anchor: "body", panX: 0, panY: 0, tiltAmp: 0, dolly: 0 } },
-    props: { none: [] }
+    poses:{ bungkuk_lelah:{ yOffset:13,tilt:0.08,slouchH:22,sitBlend:0,sprawlBlend:0,teparBlend:0,lidDrop:0.80,pupilR:4.4,eyeLookX:0,eyeLookY:3.0,earDroop:0.48,smile:0.25 } },
+    shots:{ medium_follow:{ zoom:1.04,anchor:"body",panX:0,panY:0,tiltAmp:0,dolly:0 } },
+    props:{ none:[] }
   };
+  const cleanText = r => String(r||'').toLowerCase().replace(/[-–—]/g,' ').replace(/[^a-z0-9\s]/g,'').replace(/\s+/g,' ').trim();
+  const parseTs = ts => { const m = String(ts||'').trim().match(/^(\d{2}):(\d{2}):(\d{2})[,.](\d{3})$/); return m ? (+m[1]*3600 + +m[2]*60 + +m[3] + +m[4]/1000) : 0; };
 
-  const cleanSub = s => String(s || '').toLowerCase().replace(/[-–—]/g, ' ').replace(/[^a-z0-9\s]/g, '').replace(/\s+/g, ' ').trim();
-  const parseTs = ts => { const m = String(ts || '').trim().match(/^(\d{2}):(\d{2}):(\d{2})[,.](\d{3})$/); return m ? (+m[1]*3600 + +m[2]*60 + +m[3] + +m[4]/1000) : 0; };
-  function parseSrt(srt) {
-    return String(srt || '').trim().split(/\r?\n\s*\r?\n/).map((b, i) => {
+  function parseSrt(srtText) {
+    return String(srtText||'').trim().split(/\r?\n\s*\r?\n/).map((b, idx) => {
       const ls = b.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
       const tm = ls[1] && ls[1].match(/^(\d{2}:\d{2}:\d{2}[,.]\d{3})\s*-->\s*(\d{2}:\d{2}:\d{2}[,.]\d{3})/);
-      return tm ? Object.freeze({ index: +ls[0] || (i+1), start: +parseTs(tm[1]).toFixed(3), end: +parseTs(tm[2]).toFixed(3), text: cleanSub(ls.slice(2).join(' ')) }) : null;
+      if (!tm) return null;
+      return Object.freeze({ index:idx+1, start:+parseTs(tm[1]).toFixed(3), end:+parseTs(tm[2]).toFixed(3), text:cleanText(ls.slice(2).join(' ')) });
     }).filter(Boolean);
   }
-  function parseDirs(md) {
-    let pose = 'bungkuk_lelah', shot = 'medium_follow', prop = 'none', bg = BG_PALETTES.warm_cream;
+  function parseDirs(mdText) {
+    let pose='bungkuk_lelah', shot='medium_follow', prop='none', bg=BG_PALETTES.warm_cream;
     const out = [];
-    for (const raw of String(md || '').split(/\r?\n/)) {
-      const l = raw.trim();
+    for (const raw of String(mdText||'').split(/\r?\n/)) {
+      const l = raw.trim(); if (!l) continue;
       const pm = l.match(/\[POSE:\s*([a-z0-9_]+)\]/i); if (pm) pose = pm[1].toLowerCase();
       const sm = l.match(/\[SHOT:\s*([a-z0-9_]+)\]/i); if (sm) shot = sm[1].toLowerCase();
       const prm = l.match(/\[PROP:\s*([a-z0-9_]+)\]/i); if (prm) prop = prm[1].toLowerCase();
       const bm = l.match(/\[BG:\s*([a-z0-9_]+)\]/i); if (bm && BG_PALETTES[bm[1].toLowerCase()]) bg = BG_PALETTES[bm[1].toLowerCase()];
-      for (const q of l.matchAll(/"([^"]+)"/g)) if (q[1].trim()) out.push({ pose, shot, prop, bg });
+      for (const qm of l.matchAll(/"([^"]+)"/g)) if (qm[1].trim()) out.push({ pose, shot, prop, bg });
     }
     return out.length ? out : [{ pose, shot, prop, bg }];
   }
-
-  let state = { voDurationSec: 5.0, cues: [], directions: [], audioEnvelope: [] };
-  window.validateSyncIntegrity = function() {
+  let state = { voDurationSec:10, cues:[], dirs:[], words:[], env:[], subMode:'clean_srt' };
+  window.validateSyncIntegrity = () => {
     const errors = [];
     if (!(state.voDurationSec > 0)) errors.push('voDurationSec invalid');
     if (!state.cues.length) errors.push('SRT kosong');
     state.cues.forEach((c, i) => {
       if (c.end <= c.start) errors.push(`Cue #${c.index} durasi <= 0`);
       if (i > 0 && c.start + 0.001 < state.cues[i-1].end) errors.push(`Cue #${c.index} overlap`);
-      if (/[A-Z.,?!:;]/.test(c.text)) errors.push(`Cue #${c.index} harus huruf kecil tanpa tanda baca`);
+      if (/[A-Z.,?!:;]/.test(c.text)) errors.push(`Cue #${c.index} invalid char`);
     });
-    if (state.cues.length && state.cues[state.cues.length-1].end > state.voDurationSec + 0.03) errors.push('Cue melebihi VO');
+    if (state.cues.length && state.cues[state.cues.length-1].end > state.voDurationSec + 0.03) errors.push('Cue akhir lewat VO');
     return { ok: errors.length === 0, errors };
   };
-
-  window.initEpisode = function(b) {
-    if (b.assetsRegistry && b.assetsRegistry.poses) ASSET_REGISTRY = b.assetsRegistry;
-    state.voDurationSec = Number(b.voDurationSec || 5.0);
-    if (b.srt) state.cues = parseSrt(b.srt);
-    if (b.script) state.directions = parseDirs(b.script);
-    state.audioEnvelope = Array.isArray(b.audioEnvelope) ? b.audioEnvelope : [];
-    state.cues = state.cues.map((c, i) => {
-      const d = state.directions[Math.min(state.directions.length - 1, Math.floor((i / Math.max(1, state.cues.length)) * state.directions.length))] || state.directions[0];
-      return Object.freeze({ ...c, pose: d.pose, shot: d.shot, prop: d.prop, bg: d.bg });
+  window.initEpisode = (b) => {
+    if (b.assetsRegistry?.poses) ASSET_REGISTRY = b.assetsRegistry;
+    state.voDurationSec = Number(b.voDurationSec || 10);
+    state.subMode = b.subtitleMode || 'clean_srt';
+    state.dirs = parseDirs(b.script);
+    state.words = (b.words || []).map(w => Object.freeze({ word:cleanText(w.word), start:+w.start, end:+w.end }));
+    state.env = b.audioEnvelope || [];
+    const rawCues = parseSrt(b.srt);
+    state.cues = rawCues.map((c, i) => {
+      const d = state.dirs[Math.min(state.dirs.length-1, Math.floor((i / Math.max(1, rawCues.length)) * state.dirs.length))];
+      return Object.freeze({ ...c, ...d });
     });
-    const res = window.validateSyncIntegrity();
-    document.getElementById('syncBadge').textContent = res.ok ? 'SYNC: PASS' : 'SYNC: FAIL';
-    return res;
+    return window.validateSyncIntegrity();
   };
+  const lerp = (a,b,t) => a + (b-a)*t;
+  class Spring { constructor(v){this.v=v;this.vel=0;} step(t,dt){this.vel=(this.vel+(t-this.v)*95*dt)*Math.exp(-13*dt);this.v+=this.vel*dt;return this.v;} }
+  const sp = { x:new Spring(254),y:new Spring(542),tilt:new Spring(0.02),slouch:new Spring(8),sit:new Spring(0),sprawl:new Spring(0),lid:new Spring(0.75),pupil:new Spring(4.4),lx:new Spring(0),ly:new Spring(2.4),ear:new Spring(0.2),smile:new Spring(0.32) };
+  let curBg = [245,224,152], cam = { zoom:1,panX:0,panY:0,tilt:0 };
 
-  const lerp = (a, b, t) => a + (b - a) * t;
-  class Spring {
-    constructor(v, k = 95, d = 13) { this.v = v; this.vel = 0; this.k = k; this.d = d; }
-    step(t, dt) { this.vel = (this.vel + (t - this.v) * this.k * dt) * Math.exp(-this.d * dt); this.v += this.vel * dt; return this.v; }
+  function drawSketchRoundRect(x, y, w, h, r, fill, lw = 5.2, overshoot = 4.5) {
+    ctx.save();
+    ctx.beginPath(); ctx.roundRect(x, y, w, h, r);
+    if (fill) { ctx.fillStyle = fill; ctx.fill(); }
+    ctx.strokeStyle = '#1d1b19'; ctx.lineWidth = lw; ctx.lineCap = 'round'; ctx.stroke();
+    // Double-line sketsa tipis terkontrol
+    ctx.strokeStyle = 'rgba(29,27,25,0.40)'; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.roundRect(x - 1.5, y + 1.4, w + 3.0, h - 2.6, r); ctx.stroke();
+    // Corner overshoot ala sketsa tangan
+    if (overshoot > 0) {
+      ctx.strokeStyle = 'rgba(29,27,25,0.72)'; ctx.lineWidth = 2.1;
+      const c = Math.min(r * 0.45, 7), o = overshoot;
+      const segs = [
+        [x+c, y, x-o, y], [x, y+c, x, y-o],
+        [x+w-c, y, x+w+o, y], [x+w, y+c, x+w, y-o],
+        [x+c, y+h, x-o, y+h], [x, y+h-c, x, y+h+o],
+        [x+w-c, y+h, x+w+o, y+h], [x+w, y+h-c, x+w, y+h+o]
+      ];
+      ctx.beginPath();
+      for (const [x1,y1,x2,y2] of segs) { ctx.moveTo(x1,y1); ctx.lineTo(x2,y2); }
+      ctx.stroke();
+    }
+    ctx.restore();
   }
-  const sp = { x: new Spring(254), y: new Spring(542), tilt: new Spring(0.02), slouch: new Spring(10), sit: new Spring(0), sprawl: new Spring(0), lid: new Spring(0.75), pupil: new Spring(4.4), lx: new Spring(0), ly: new Spring(2.4), ear: new Spring(0.2), smile: new Spring(0.32) };
-  let curBg = [245, 224, 152], cam = { zoom: 1.0, panX: 0, panY: 0, tilt: 0 };
-
   function drawProps(propKey, anchors) {
-    const list = ASSET_REGISTRY.props[propKey];
-    if (!Array.isArray(list)) return;
+    const items = ASSET_REGISTRY.props[propKey];
+    if (!Array.isArray(items)) return;
     ctx.save(); ctx.strokeStyle = '#1d1b19'; ctx.lineCap = 'round';
-    for (const it of list) {
-      const o = anchors[it.anchor || 'stage'] || { x: 0, y: 0 };
+    for (const it of items) {
+      const o = anchors[it.anchor || 'stage'] || { x:0, y:0 };
       ctx.lineWidth = it.width || 2.8;
       if (it.type === 'rect') {
-        ctx.beginPath(); ctx.roundRect(o.x + (it.x||0), o.y + (it.y||0), it.w||20, it.h||20, it.r||4);
+        ctx.beginPath(); ctx.roundRect(o.x+(it.x||0), o.y+(it.y||0), it.w||20, it.h||20, it.r||4);
         if (it.fill) { ctx.fillStyle = it.fill; ctx.fill(); } ctx.stroke();
       } else if (it.type === 'circle') {
-        ctx.beginPath(); ctx.arc(o.x + (it.x||0), o.y + (it.y||0), it.r||12, 0, Math.PI*2);
+        ctx.beginPath(); ctx.arc(o.x+(it.x||0), o.y+(it.y||0), it.r||12, 0, Math.PI*2);
         if (it.fill) { ctx.fillStyle = it.fill; ctx.fill(); } ctx.stroke();
       } else if (it.type === 'line') {
-        ctx.beginPath(); ctx.moveTo(o.x + (it.x1||0), o.y + (it.y1||0)); ctx.lineTo(o.x + (it.x2||0), o.y + (it.y2||0)); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(o.x+(it.x1||0), o.y+(it.y1||0)); ctx.lineTo(o.x+(it.x2||0), o.y+(it.y2||0)); ctx.stroke();
       }
     }
     ctx.restore();
   }
 
-  window.renderFrameAt = function(frameIdx, fps = 30) {
-    const dt = 1 / fps, t = frameIdx * dt;
-    const active = state.cues.find(c => t >= c.start && t <= c.end) || null;
-    const ref = active || [...state.cues].reverse().find(c => t >= c.start) || state.cues[0] || { pose: 'bungkuk_lelah', shot: 'medium_follow', prop: 'none', bg: BG_PALETTES.warm_cream };
-    for (let c = 0; c < 3; c++) curBg[c] = lerp(curBg[c], ref.bg[c], 0.08);
+  window.renderFrameAt = (frameIdx, fps = 30) => {
+    const dt = 1 / fps, tAudio = frameIdx * dt;
+    const activeCue = state.cues.find(c => tAudio >= c.start && tAudio <= c.end) || null;
+    const refCue = activeCue || [...state.cues].reverse().find(c => tAudio >= c.start) || state.cues[0] || { pose:'bungkuk_lelah',shot:'medium_follow',prop:'none',bg:[245,224,152] };
+
+    for (let c = 0; c < 3; c++) curBg[c] = lerp(curBg[c], refCue.bg[c], 0.08);
     ctx.fillStyle = `rgb(${Math.round(curBg[0])},${Math.round(curBg[1])},${Math.round(curBg[2])})`;
     ctx.fillRect(0, 0, W, H);
 
-    const p = ASSET_REGISTRY.poses[ref.pose] || Object.values(ASSET_REGISTRY.poses)[0];
-    const phase = t * 2.05, breath = Math.sin(phase);
-    const exX = p.motion === 'waddle' ? Math.sin(phase*2.1)*14 : (p.motion === 'micro_shake' ? Math.sin(phase*14)*1.4 : 0);
-    const exY = p.motion === 'hover' ? Math.sin(phase*1.45)*5 : breath * 2.2;
-    const cx = sp.x.step(254 + exX, dt), cy = sp.y.step(542 + (p.yOffset||0) + exY, dt);
-    const tilt = sp.tilt.step((p.tilt||0) + breath*0.012, dt), slouch = sp.slouch.step(p.slouchH||8, dt);
-    const sit = sp.sit.step(p.sitBlend||0, dt), sprawl = sp.sprawl.step(p.sprawlBlend||0, dt);
-    const lid = sp.lid.step(p.lidDrop ?? 0.74, dt), pupil = sp.pupil.step(p.pupilR ?? 4.4, dt);
-    const lx = sp.lx.step(p.eyeLookX ?? 0, dt), ly = sp.ly.step(p.eyeLookY ?? 2.4, dt);
-    const ear = sp.ear.step(p.earDroop ?? 0.2, dt), smile = sp.smile.step(p.smile ?? 0.35, dt);
-    const env = state.audioEnvelope[frameIdx] || { open: 0, shape: 'closed' };
+    const p = ASSET_REGISTRY.poses[refCue.pose] || Object.values(ASSET_REGISTRY.poses)[0];
+    const env = state.env[frameIdx] || { open:0, shape:'closed' };
+    const ph = tAudio * 2.05, br = Math.sin(ph);
 
-    const s = ASSET_REGISTRY.shots[ref.shot] || ASSET_REGISTRY.shots.medium_follow;
+    // Siklus mantuk-mantuk (micro-sleep deterministik setiap 5.2 detik)
+    const msCycle = tAudio % 5.2;
+    const sleepyFactor = (p.lidDrop ?? 0.74) >= 0.65 && env.open < 0.25 ? 1 : 0.25;
+    let nodProg = 0;
+    if (msCycle < 2.6) nodProg = Math.pow(msCycle / 2.6, 1.7);
+    else if (msCycle < 3.05) nodProg = Math.cos(((msCycle - 2.6) / 0.45) * Math.PI * 0.5) * -0.22;
+    const nodTilt = nodProg * 0.12 * sleepyFactor;
+    const nodY = Math.max(0, nodProg) * 7.5 * sleepyFactor;
+    const nodLid = Math.max(0, nodProg) * 0.16 * sleepyFactor;
+
+    const ex = p.motion === 'waddle' ? Math.sin(ph*2.1)*14 : (p.motion === 'micro_shake' ? Math.sin(ph*14)*1.3 : 0);
+    const ey = p.motion === 'waddle' ? -Math.abs(Math.cos(ph*2.1))*5 : (p.motion === 'hover' ? Math.sin(ph*1.45)*5 : br*2.2);
+
+    const cx = sp.x.step(254 + ex, dt), cy = sp.y.step(542 + (p.yOffset||0) + ey + nodY, dt);
+    const tilt = sp.tilt.step((p.tilt||0) + br*0.012 + nodTilt, dt), slouch = sp.slouch.step(p.slouchH||8, dt);
+    const sit = sp.sit.step(p.sitBlend||0, dt), sprawl = sp.sprawl.step(p.sprawlBlend||0, dt);
+    const lid = Math.min(0.96, sp.lid.step(p.lidDrop ?? 0.74, dt) + nodLid);
+    const pupilR = sp.pupil.step(p.pupilR ?? 4.4, dt);
+    const lookX = sp.lx.step(p.eyeLookX ?? 0, dt), lookY = sp.ly.step(p.eyeLookY ?? 2.4, dt);
+    const ear = sp.ear.step(p.earDroop ?? 0.2, dt), smile = sp.smile.step(p.smile ?? 0.35, dt);
+
+    const s = ASSET_REGISTRY.shots[refCue.shot] || ASSET_REGISTRY.shots.medium_follow;
     const headY = cy - (230 - slouch) * 0.16;
-    const ax = s.anchor === 'center' ? 254 : cx;
+    const ax = (s.anchor === 'head' || s.anchor === 'floor' || s.anchor === 'body') ? cx : 254;
     const ay = s.anchor === 'head' ? headY : (s.anchor === 'floor' ? 640 : (s.anchor === 'body' ? cy : 540));
-    const prog = active ? Math.max(0, Math.min(1, (t - active.start) / Math.max(0.2, active.end - active.start))) : 0;
+    const prog = activeCue ? Math.max(0, Math.min(1, (tAudio - activeCue.start) / Math.max(0.2, activeCue.end - activeCue.start))) : 0;
+
     cam.zoom = lerp(cam.zoom, (s.zoom||1) + (s.dolly||0)*prog, 0.08);
-    cam.panX = lerp(cam.panX, (s.panX||0) + (254 - ax)*(s.anchor==='head'?0.5:0), 0.08);
-    cam.panY = lerp(cam.panY, s.anchor==='head' ? Math.max(s.panY||0, 560 - headY) : (s.panY||0), 0.08);
-    cam.tilt = lerp(cam.tilt, Math.sin(phase*0.6)*(s.tiltAmp||0), 0.06);
+    cam.panX = lerp(cam.panX, (s.panX||0) + (254 - ax)*(s.anchor === 'head' ? 0.5 : 0), 0.08);
+    cam.panY = lerp(cam.panY, s.anchor === 'head' ? Math.max(s.panY||0, 560 - headY) : (s.panY||0), 0.08);
+    cam.tilt = lerp(cam.tilt, Math.sin(ph*0.6)*(s.tiltAmp||0), 0.06);
 
     ctx.save();
     ctx.translate(ax + cam.panX, ay + cam.panY); ctx.rotate(cam.tilt); ctx.scale(cam.zoom, cam.zoom); ctx.translate(-ax, -ay);
 
+    // Lantai + double-line + overshoot
     const groundY = 708;
     ctx.fillStyle = 'rgba(29,27,25,0.14)'; ctx.beginPath(); ctx.ellipse(cx, groundY, 96*(1+sprawl*0.3), 15, 0, 0, Math.PI*2); ctx.fill();
-    ctx.strokeStyle = 'rgba(29,27,25,0.52)'; ctx.lineWidth = 3.2; ctx.beginPath(); ctx.moveTo(cx-100, groundY); ctx.lineTo(cx+104, groundY); ctx.stroke();
+    ctx.strokeStyle = 'rgba(29,27,25,0.58)'; ctx.lineWidth = 3.2; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(cx-106, groundY); ctx.lineTo(cx+110, groundY); ctx.stroke();
+    ctx.strokeStyle = 'rgba(29,27,25,0.32)'; ctx.lineWidth = 1.4;
+    ctx.beginPath(); ctx.moveTo(cx-98, groundY+3); ctx.lineTo(cx+102, groundY+2.5); ctx.stroke();
     ctx.font = '15px "Patrick Hand", cursive'; ctx.fillStyle = 'rgba(29,27,25,0.42)'; ctx.textAlign = 'center'; ctx.fillText('@jadikancerita', 254, 754);
 
-    const bw = 152 + sprawl * 10, bh = 230 - slouch, bx = -bw/2, by = -bh/2;
+    const bw = 152 + sprawl*10, bh = 230 - slouch, bx = -bw/2, by = -bh/2;
     ctx.save(); ctx.translate(cx, cy); ctx.rotate(tilt);
 
+    // Sayap kecil + double-line tipis
     [-1, 1].forEach(side => {
-      ctx.save(); ctx.translate(side === -1 ? bx+4 : bx+bw-4, by + bh*0.45); ctx.rotate(side * 0.18);
+      ctx.save(); ctx.translate(side === -1 ? bx+4 : bx+bw-4, by+bh*0.45); ctx.rotate(side*0.18);
       ctx.fillStyle = '#fffdf6'; ctx.strokeStyle = '#1d1b19'; ctx.lineWidth = 4.2;
-      ctx.beginPath(); ctx.moveTo(0,-10); ctx.quadraticCurveTo(side*42,-20,side*38,4); ctx.quadraticCurveTo(side*22,22,0,12); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.restore();
+      ctx.beginPath(); ctx.moveTo(0,-10); ctx.quadraticCurveTo(side*42,-20,side*38,4); ctx.quadraticCurveTo(side*22,22,0,12); ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.strokeStyle = 'rgba(29,27,25,0.36)'; ctx.lineWidth = 1.4;
+      ctx.beginPath(); ctx.moveTo(side*2,-7); ctx.quadraticCurveTo(side*38,-16,side*34,3); ctx.stroke();
+      ctx.restore();
     });
 
-    const sway = Math.sin(phase*1.4)*8;
-    ctx.strokeStyle = '#1d1b19'; ctx.lineWidth = 4.6; ctx.beginPath();
-    ctx.moveTo(bx+bw-6, by+bh*0.78); ctx.bezierCurveTo(bx+bw+32, by+bh*0.75, bx+bw+48+sway, by+bh*0.95, bx+bw+34+sway, by+bh+22); ctx.stroke();
-    ctx.fillStyle = '#fffdf6'; ctx.lineWidth = 3; ctx.beginPath(); ctx.roundRect(bx+bw+27+sway, by+bh+20, 14, 14, 3); ctx.fill(); ctx.stroke();
+    // Ekor kabel charger 2-pin
+    const sw = Math.sin(ph*1.4)*8;
+    ctx.strokeStyle = '#1d1b19'; ctx.lineWidth = 4.6; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(bx+bw-6, by+bh*0.78); ctx.bezierCurveTo(bx+bw+32, by+bh*0.75, bx+bw+48+sw, by+bh*0.95, bx+bw+34+sw, by+bh+22); ctx.stroke();
+    drawSketchRoundRect(bx+bw+27+sw, by+bh+20, 14, 14, 3, '#fffdf6', 3.0, 2.5);
 
+    // Kaki
     [-1, 1].forEach(side => {
-      const lx0 = side*36, ty = bh/2-4, ex = lerp(lx0, side*56, Math.max(sit, sprawl)), ey = lerp(ty+42, ty+14, Math.max(sit, sprawl));
-      ctx.strokeStyle = '#1d1b19'; ctx.lineWidth = 5.2; ctx.beginPath(); ctx.moveTo(lx0, ty); ctx.lineTo(ex, ey); ctx.stroke();
-      ctx.fillStyle = '#fffdf6'; ctx.beginPath(); ctx.roundRect(ex-13, ey-5, 26, 13, 6); ctx.fill(); ctx.stroke();
+      const lx = side*36, ty = bh/2-4, ex2 = lerp(lx, side*56, Math.max(sit, sprawl)), ey2 = lerp(ty+42, ty+14, Math.max(sit, sprawl));
+      ctx.strokeStyle = '#1d1b19'; ctx.lineWidth = 5.2; ctx.beginPath(); ctx.moveTo(lx, ty); ctx.lineTo(ex2, ey2); ctx.stroke();
+      drawSketchRoundRect(ex2-13, ey2-5, 26, 13, 6, '#fffdf6', 3.6, 2.5);
     });
 
-    ctx.fillStyle = '#e8e1d3'; ctx.strokeStyle = '#1d1b19'; ctx.lineWidth = 4.4;
-    ctx.beginPath(); ctx.roundRect(-21, by-15, 42, 17, 5); ctx.fill(); ctx.stroke();
+    // Kutub baterai atas + telinga kucing (double-line + overshoot)
+    drawSketchRoundRect(-21, by-15, 42, 17, 5, '#e8e1d3', 4.4, 3.5);
     [-1, 1].forEach(side => {
       ctx.save(); ctx.translate(side*46, by+5); ctx.rotate(side*ear*0.6); ctx.fillStyle = '#fffdf6';
-      ctx.beginPath(); ctx.moveTo(-side*16,-2); ctx.lineTo(side*12,-30); ctx.lineTo(side*20,4); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.restore();
+      ctx.strokeStyle = '#1d1b19'; ctx.lineWidth = 4.4; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(-side*16,-2); ctx.lineTo(side*12,-30); ctx.lineTo(side*20,4); ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.strokeStyle = 'rgba(29,27,25,0.42)'; ctx.lineWidth = 1.4;
+      ctx.beginPath(); ctx.moveTo(-side*12,-3); ctx.lineTo(side*13,-34); ctx.lineTo(side*22,3); ctx.stroke();
+      ctx.restore();
     });
 
-    ctx.fillStyle = '#fffdf6'; ctx.strokeStyle = '#1d1b19'; ctx.lineWidth = 5.4;
-    ctx.beginPath(); ctx.roundRect(bx, by, bw, bh, 26); ctx.fill(); ctx.stroke();
+    // Badan utama baterai (double-line + corner overshoot)
+    drawSketchRoundRect(bx, by, bw, bh, 26, '#fffdf6', 5.4, 5.0);
 
-    const pulse = 0.56 + 0.30 * Math.sin(phase * 1.2);
+    // Indikator daya 1% merah
+    const pulse = 0.56 + 0.30 * Math.sin(ph*1.2);
     ctx.fillStyle = `rgba(222,72,62,${pulse.toFixed(2)})`; ctx.beginPath(); ctx.roundRect(bx+14, by+bh-35, bw-28, 22, 8); ctx.fill();
     ctx.font = 'bold 24px "Patrick Hand", cursive'; ctx.fillStyle = `rgba(185,42,35,${pulse.toFixed(2)})`; ctx.textAlign = 'center'; ctx.fillText('1%', 0, by+bh-41);
 
-    const eyeY = by + bh*0.36;
+    // Mata ngantuk + 2 garis kantung mata
+    const eyeY = by + bh * 0.36;
     [-1, 1].forEach(side => {
-      const ex = side*33, r = 17;
-      ctx.save(); ctx.beginPath(); ctx.arc(ex, eyeY, r, 0, Math.PI*2); ctx.fillStyle = '#fffdf6'; ctx.fill(); ctx.clip();
-      ctx.fillStyle = '#1d1b19'; ctx.beginPath(); ctx.arc(ex+lx, eyeY+ly, pupil, 0, Math.PI*2); ctx.fill();
-      ctx.fillStyle = '#e7dfd0'; ctx.fillRect(ex-r, eyeY-r, r*2, r*2*lid); ctx.restore();
-      ctx.strokeStyle = '#1d1b19'; ctx.lineWidth = 3.8; ctx.beginPath(); ctx.arc(ex, eyeY, r, 0, Math.PI*2); ctx.stroke();
-      const lidY = eyeY - r + r*2*lid;
-      ctx.beginPath(); ctx.moveTo(ex-r, lidY); ctx.lineTo(ex+r, lidY + side*1.2); ctx.stroke();
-      ctx.beginPath(); ctx.moveTo(ex-13, eyeY-r-9); ctx.lineTo(ex+13, eyeY-r-8-side*2); ctx.stroke();
+      const ex2 = side*33, r = 17;
+      ctx.save(); ctx.beginPath(); ctx.arc(ex2, eyeY, r, 0, Math.PI*2); ctx.fillStyle = '#fffdf6'; ctx.fill(); ctx.clip();
+      ctx.fillStyle = '#1d1b19'; ctx.beginPath(); ctx.arc(ex2+lookX, eyeY+lookY, pupilR, 0, Math.PI*2); ctx.fill();
+      ctx.fillStyle = '#e7dfd0'; ctx.fillRect(ex2-r, eyeY-r, r*2, r*2*lid); ctx.restore();
+      ctx.strokeStyle = '#1d1b19'; ctx.lineWidth = 3.8; ctx.beginPath(); ctx.arc(ex2, eyeY, r, 0, Math.PI*2); ctx.stroke();
+      const ly = eyeY - r + r*2*lid; ctx.beginPath(); ctx.moveTo(ex2-r, ly); ctx.lineTo(ex2+r, ly+side*1.2); ctx.stroke();
+      // 2 garis kantung mata ngantuk
+      const bagAlpha = Math.min(0.68, 0.34 + lid * 0.38);
+      ctx.strokeStyle = `rgba(29,27,25,${bagAlpha.toFixed(2)})`; ctx.lineCap = 'round';
+      ctx.lineWidth = 1.8; ctx.beginPath(); ctx.arc(ex2, eyeY + 2.2, r + 2.8, 0.22 * Math.PI, 0.78 * Math.PI); ctx.stroke();
+      ctx.lineWidth = 1.3; ctx.beginPath(); ctx.arc(ex2, eyeY + 5.6, r + 1.5, 0.28 * Math.PI, 0.72 * Math.PI); ctx.stroke();
     });
 
+    // Hidung & mulut lip-sync
     const ny = eyeY + 20, my = ny + 11;
     ctx.fillStyle = '#1d1b19'; ctx.beginPath(); ctx.moveTo(-4.5, ny-2); ctx.lineTo(4.5, ny-2); ctx.lineTo(0, ny+3.5); ctx.closePath(); ctx.fill();
     if (env.open < 0.14 || env.shape === 'closed') {
-      const lift = 3.5 + smile * 5;
-      ctx.strokeStyle = '#1d1b19'; ctx.lineWidth = 3.8; ctx.beginPath();
-      ctx.moveTo(0, ny+3.5); ctx.lineTo(0, my-1);
-      ctx.moveTo(-13, my-1); ctx.quadraticCurveTo(-6.5, my+lift, 0, my-1); ctx.quadraticCurveTo(6.5, my+lift, 13, my-1); ctx.stroke();
+      const lift = 3.5 + smile*5; ctx.strokeStyle = '#1d1b19'; ctx.lineWidth = 3.8;
+      ctx.beginPath(); ctx.moveTo(0, ny+3.5); ctx.lineTo(0, my-1); ctx.moveTo(-13, my-1); ctx.quadraticCurveTo(-6.5, my+lift, 0, my-1); ctx.quadraticCurveTo(6.5, my+lift, 13, my-1); ctx.stroke();
     } else {
       ctx.fillStyle = '#3b2422'; ctx.strokeStyle = '#1d1b19'; ctx.lineWidth = 3.6;
       ctx.beginPath(); ctx.ellipse(0, my+5, 11+env.open*3, 7+env.open*6, 0, 0, Math.PI*2); ctx.fill(); ctx.stroke();
     }
 
-    const shY = by + bh*0.51;
+    // Tangan
+    const shY = by + bh * 0.51;
     [-1, 1].forEach(side => {
-      const sx = side === -1 ? bx+3 : bx+bw-3, ex = side === -1 ? bx-20 : bx+bw+20, ey = shY + 46 + (side===-1?breath*3:-breath*3);
-      ctx.strokeStyle = '#1d1b19'; ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(sx, shY); ctx.lineTo(ex, ey); ctx.stroke();
-      ctx.fillStyle = '#fffdf6'; ctx.beginPath(); ctx.arc(ex, ey, 7, 0, Math.PI*2); ctx.fill(); ctx.stroke();
+      const sx = side === -1 ? bx+3 : bx+bw-3, ex2 = side === -1 ? bx-20 : bx+bw+20, ey2 = shY + 46 + (side === -1 ? br*3 : -br*3);
+      ctx.strokeStyle = '#1d1b19'; ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(sx, shY); ctx.lineTo(ex2, ey2); ctx.stroke();
+      ctx.fillStyle = '#fffdf6'; ctx.beginPath(); ctx.arc(ex2, ey2, 7, 0, Math.PI*2); ctx.fill(); ctx.stroke();
     });
     ctx.restore();
 
-    drawProps(ref.prop || 'none', { stage: { x: 0, y: 0 }, ground: { x: cx, y: groundY }, body: { x: cx, y: cy }, head: { x: cx, y: headY } });
+    drawProps(refCue.prop || 'none', { stage:{x:0,y:0}, ground:{x:cx,y:groundY}, body:{x:cx,y:cy}, head:{x:cx,y:headY} });
     ctx.restore();
 
-    if (active && active.text) {
-      ctx.save(); ctx.font = 'bold 38px "Patrick Hand", cursive'; ctx.fillStyle = '#1d1b19'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    // Subtitle TikTok Safe Zone atas (clean_srt & word_pill)
+    if (activeCue?.text) {
+      ctx.save(); ctx.font = 'bold 38px "Patrick Hand", cursive'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
       const lines = []; let ln = '';
-      for (const w of active.text.split(' ')) {
-        const t2 = ln ? `${ln} ${w}` : w;
-        if (ctx.measureText(t2).width > 400 && ln) { lines.push(ln); ln = w; } else ln = t2;
+      for (const w of activeCue.text.split(' ')) {
+        const t = ln ? `${ln} ${w}` : w;
+        if (ctx.measureText(t).width > 400 && ln) { lines.push(ln); ln = w; } else ln = t;
       }
       if (ln) lines.push(ln);
-      const sy = 188 - ((lines.length - 1) * 44) / 2;
-      lines.forEach((l2, i) => ctx.fillText(l2, 250, sy + i * 44));
+      const activeWord = state.subMode === 'word_pill' ? (state.words.find(w => tAudio >= w.start && tAudio <= w.end)?.word || '') : '';
+      const startY = 188 - ((lines.length - 1) * 44) / 2;
+      lines.forEach((l, i) => {
+        const ly = startY + i * 44;
+        if (activeWord) {
+          const tokens = l.split(' '), totalW = ctx.measureText(l).width;
+          let curX = 250 - totalW / 2;
+          tokens.forEach((tk, ti) => {
+            const tw = ctx.measureText(tk).width;
+            if (tk === activeWord) {
+              ctx.fillStyle = '#f7dc6f'; ctx.beginPath(); ctx.roundRect(curX - 6, ly - 21, tw + 12, 42, 10); ctx.fill();
+            }
+            ctx.fillStyle = '#1d1b19'; ctx.fillText(tk, curX + tw / 2, ly);
+            curX += tw + (ti < tokens.length - 1 ? ctx.measureText(' ').width : 0);
+          });
+        } else {
+          ctx.fillStyle = '#1d1b19'; ctx.fillText(l, 250, ly);
+        }
+      });
       ctx.restore();
     }
   };
