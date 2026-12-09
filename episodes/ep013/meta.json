@@ -1,0 +1,21 @@
+{
+  "episodeNum": "013",
+  "episodeTitle": "HUJAN DERAS LUPA JEMURAN",
+  "voDurationSec": 7.464,
+  "fps": 30,
+  "ttsEngine": "edge-tts:id-ID-ArdiNeural",
+  "addedAssets": [
+    "POSE:baterai_kedip_merah",
+    "POSE:mata_setengah_tutup",
+    "POSE:kepala_menengok_lambat",
+    "POSE:rebahan_lemas",
+    "SHOT:close_up",
+    "SHOT:medium_shot",
+    "SHOT:wide_shot",
+    "SHOT:extreme_close_up",
+    "PROP:handuk_basah",
+    "PROP:gelas_kosong",
+    "PROP:selimut_tipis",
+    "PROP:jendela_kaca"
+  ]
+}
