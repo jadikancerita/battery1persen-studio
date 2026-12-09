@@ -1,3 +1,31 @@
+name: Produce battery1persen Episode
+
+on:
+  repository_dispatch:
+    types: [produce_episode]
+  workflow_dispatch:
+    inputs:
+      episode_id:
+        description: 'Nomor episode (contoh: 016)'
+        required: true
+        default: '016'
+      topic:
+        description: 'Judul / topik episode'
+        required: false
+        default: 'hujan deras lupa angkat jemuran'
+      script_repo_path:
+        description: 'Path file .md di repo (opsional)'
+        required: false
+        default: ''
+      vo_repo_path:
+        description: 'Path file audio VO di repo (opsional)'
+        required: false
+        default: ''
+      chat_id:
+        description: 'Telegram Chat ID (opsional)'
+        required: false
+        default: ''
+
 permissions:
   contents: write
 
