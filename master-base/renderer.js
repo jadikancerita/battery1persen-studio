@@ -1,69 +1,4 @@
 (() => {
-
-const SUB_SATUAN_ID = ['nol', 'satu', 'dua', 'tiga', 'empat', 'lima', 'enam', 'tujuh', 'delapan', 'sembilan', 'sepuluh', 'sebelas'];
-function subAngkaKeKataId(numStr) {
-  const raw = String(numStr || '').trim();
-  if (!/^\d+$/.test(raw)) return '';
-  if (raw.length > 1 && raw.startsWith('0')) {
-    const sisa = raw.replace(/^0+/, '');
-    return sisa ? `nol ${subAngkaKeKataId(sisa)}` : Array(raw.length).fill('nol').join(' ');
-  }
-  const n = parseInt(raw, 10);
-  if (n < 12) return SUB_SATUAN_ID[n];
-  if (n < 20) return `${SUB_SATUAN_ID[n - 10]} belas`;
-  if (n < 100) {
-    const p = Math.floor(n / 10), s = n % 10;
-    return `${SUB_SATUAN_ID[p]} puluh${s ? ' ' + SUB_SATUAN_ID[s] : ''}`;
-  }
-  if (n < 200) return `seratus${n - 100 ? ' ' + subAngkaKeKataId(String(n - 100)) : ''}`;
-  if (n < 1000) {
-    const r = Math.floor(n / 100), s = n % 100;
-    return `${SUB_SATUAN_ID[r]} ratus${s ? ' ' + subAngkaKeKataId(String(s)) : ''}`;
-  }
-  if (n < 2000) return `seribu${n - 1000 ? ' ' + subAngkaKeKataId(String(n - 1000)) : ''}`;
-  if (n < 1000000) {
-    const rb = Math.floor(n / 1000), s = n % 1000;
-    return `${subAngkaKeKataId(String(rb))} ribu${s ? ' ' + subAngkaKeKataId(String(s)) : ''}`;
-  }
-  return raw.split('').map(d => SUB_SATUAN_ID[parseInt(d, 10)] || '').join(' ');
-}
-
-function cleanSubtitleWordsId(raw) {
-  return String(raw || '')
-    .normalize('NFKD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase()
-    .replace(/['`]/g, '')
-    .replace(/(\d)\.(\d{3})(?!\d)/g, '$1$2')
-    .replace(/(\d),(\d)/g, '$1 koma $2')
-    .replace(/\brp\.?\s*(\d+)\b/g, '$1 rupiah')
-    .replace(/%/g, ' persen ')
-    .replace(/&/g, ' dan ')
-    .replace(/\+/g, ' tambah ')
-    .replace(/@/g, ' di ')
-    .replace(/[^a-z0-9\s]+/g, ' ')
-    .replace(/([a-z])(\d)/g, '$1 $2')
-    .replace(/(\d)([a-z])/g, '$1 $2')
-    .split(/\s+/)
-    .flatMap(tok => /^\d+$/.test(tok) ? subAngkaKeKataId(tok).split(' ') : [tok.replace(/[^a-z]/g, '').replace(/([a-z])\1{2,}/g, '$1')])
-    .filter(Boolean);
-}
-
-function formatSubtitleLinesMax2x3(rawText) {
-  const explicitLines = String(rawText || '')
-    .split(/\r?\n/)
-    .map(l => cleanSubtitleWordsId(l))
-    .filter(arr => arr.length > 0);
-  if (explicitLines.length >= 2 && explicitLines[0].length <= 3 && explicitLines[1].length <= 3) {
-    return [explicitLines[0].join(' '), explicitLines[1].join(' ')];
-  }
-  const words = explicitLines.flat().slice(0, 6);
-  if (words.length === 0) return [];
-  if (words.length <= 3) return [words.join(' ')];
-  const mid = Math.ceil(words.length / 2);
-  return [words.slice(0, mid).join(' '), words.slice(mid).join(' ')];
-}
-
 // =========================================================================
 // 1. DEFAULT EPISODE 013 DATA (PRELOADED FOR INSTANT CHAT PREVIEW)
 // =========================================================================
@@ -206,8 +141,24 @@ const VALID_PROPS = new Set([
 // =========================================================================
 // 2. MANDATORY CONTRACT: IMMUTABLE SRT PARSER & DISPLAY-ONLY CLEANER
 // =========================================================================
-function cleanSubtitleDisplayOnly(raw) { return cleanSubtitleWordsId(raw).join(' '); }
-function normalizeSubtitleText(raw) { return cleanSubtitleWordsId(raw).join(' '); }
+function cleanSubtitleDisplayOnly(rawText) {
+  return String(rawText || '')
+    .toLowerCase()
+    .replace(/[-–—]/g, ' ')
+    .replace(/[^a-z0-9\s]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function parseSrtTimestampToSec(ts) {
+  const m = String(ts || '').trim().match(/^(\d{1,2}):(\d{2}):(\d{2})[,.](\d{3})$/);
+  if (!m) return NaN;
+  const hh = parseInt(m[1], 10);
+  const mm = parseInt(m[2], 10);
+  const ss = parseInt(m[3], 10);
+  const ms = parseInt(m[4], 10);
+  return Number((hh * 3600 + mm * 60 + ss + ms / 1000).toFixed(3));
+}
 
 function formatSecToSrtTimestamp(sec) {
   const safe = Math.max(0, Number(sec) || 0);
@@ -249,7 +200,7 @@ function parseImmutableSrt(srtText) {
 
     const start = parseSrtTimestampToSec(timeMatch[1]);
     const end = parseSrtTimestampToSec(timeMatch[2]);
-    const rawText = lines.slice(timeLineIdx + 1).join('\n');
+    const rawText = lines.slice(timeLineIdx + 1).join(' ');
     const displayText = cleanSubtitleDisplayOnly(rawText);
 
     cues.push(Object.freeze({

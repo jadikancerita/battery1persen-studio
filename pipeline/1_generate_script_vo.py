@@ -54,7 +54,12 @@ VALID_PROPS = {
     "kopi_panas",
     "bantal_selimut",
     "jam_dinding",
-    "komen_melayang",
+    "komen_melayang, charger_colokan, kipas_angin, galon_kosong, mie_instan, laptop_kerja",
+    "charger_colokan",
+    "kipas_angin",
+    "galon_kosong",
+    "mie_instan",
+    "laptop_kerja",
 }
 
 POSE_ALIASES = {
