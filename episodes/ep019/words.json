@@ -1,0 +1,377 @@
+[
+  {
+    "word": "ha",
+    "start": 0.0,
+    "end": 0.62
+  },
+  {
+    "word": "jam",
+    "start": 0.72,
+    "end": 0.94
+  },
+  {
+    "word": "dua",
+    "start": 0.94,
+    "end": 1.022
+  },
+  {
+    "word": "belas",
+    "start": 1.022,
+    "end": 1.16
+  },
+  {
+    "word": "malam",
+    "start": 1.16,
+    "end": 1.92
+  },
+  {
+    "word": "nggak",
+    "start": 2.4,
+    "end": 2.7
+  },
+  {
+    "word": "sengaja",
+    "start": 2.7,
+    "end": 3.1
+  },
+  {
+    "word": "nengok",
+    "start": 3.1,
+    "end": 3.44
+  },
+  {
+    "word": "daftar",
+    "start": 3.44,
+    "end": 3.8
+  },
+  {
+    "word": "nama",
+    "start": 3.8,
+    "end": 4.02
+  },
+  {
+    "word": "wifi",
+    "start": 4.02,
+    "end": 4.46
+  },
+  {
+    "word": "tetangga",
+    "start": 4.46,
+    "end": 4.92
+  },
+  {
+    "word": "ada",
+    "start": 5.73,
+    "end": 6.14
+  },
+  {
+    "word": "satu",
+    "start": 6.14,
+    "end": 6.56
+  },
+  {
+    "word": "yang",
+    "start": 6.56,
+    "end": 7.04
+  },
+  {
+    "word": "namanya",
+    "start": 7.04,
+    "end": 7.5
+  },
+  {
+    "word": "keluarga",
+    "start": 7.5,
+    "end": 8.4
+  },
+  {
+    "word": "bahagia",
+    "start": 8.4,
+    "end": 8.9
+  },
+  {
+    "word": "nol",
+    "start": 8.9,
+    "end": 9.148
+  },
+  {
+    "word": "tujuh",
+    "start": 9.148,
+    "end": 9.56
+  },
+  {
+    "word": "hotak",
+    "start": 10.4,
+    "end": 10.98
+  },
+  {
+    "word": "langsung",
+    "start": 10.98,
+    "end": 11.18
+  },
+  {
+    "word": "mikir",
+    "start": 11.18,
+    "end": 11.64
+  },
+  {
+    "word": "kenapa",
+    "start": 12.3,
+    "end": 12.78
+  },
+  {
+    "word": "harus",
+    "start": 12.78,
+    "end": 12.98
+  },
+  {
+    "word": "pake",
+    "start": 12.98,
+    "end": 13.18
+  },
+  {
+    "word": "nomor",
+    "start": 13.18,
+    "end": 13.42
+  },
+  {
+    "word": "urut",
+    "start": 13.42,
+    "end": 13.64
+  },
+  {
+    "word": "tujuh",
+    "start": 13.64,
+    "end": 13.92
+  },
+  {
+    "word": "ya",
+    "start": 13.92,
+    "end": 14.12
+  },
+  {
+    "word": "apakah",
+    "start": 14.9,
+    "end": 15.22
+  },
+  {
+    "word": "ada",
+    "start": 15.22,
+    "end": 15.84
+  },
+  {
+    "word": "keluarga",
+    "start": 15.84,
+    "end": 16.22
+  },
+  {
+    "word": "bahagia",
+    "start": 16.22,
+    "end": 16.66
+  },
+  {
+    "word": "dari",
+    "start": 16.66,
+    "end": 16.88
+  },
+  {
+    "word": "nomor",
+    "start": 16.88,
+    "end": 17.16
+  },
+  {
+    "word": "satu",
+    "start": 17.16,
+    "end": 17.44
+  },
+  {
+    "word": "sampai",
+    "start": 17.44,
+    "end": 17.68
+  },
+  {
+    "word": "enam",
+    "start": 17.68,
+    "end": 18.02
+  },
+  {
+    "word": "yang",
+    "start": 18.02,
+    "end": 18.18
+  },
+  {
+    "word": "gagal",
+    "start": 18.18,
+    "end": 18.66
+  },
+  {
+    "word": "makin",
+    "start": 20.61,
+    "end": 21.02
+  },
+  {
+    "word": "dipikirin",
+    "start": 21.02,
+    "end": 21.78
+  },
+  {
+    "word": "makin",
+    "start": 22.24,
+    "end": 22.46
+  },
+  {
+    "word": "nggak",
+    "start": 22.46,
+    "end": 22.6
+  },
+  {
+    "word": "penting",
+    "start": 22.6,
+    "end": 23.08
+  },
+  {
+    "word": "tapi",
+    "start": 23.64,
+    "end": 23.84
+  },
+  {
+    "word": "bikin",
+    "start": 23.84,
+    "end": 24.08
+  },
+  {
+    "word": "penasaran",
+    "start": 24.08,
+    "end": 24.46
+  },
+  {
+    "word": "setengah",
+    "start": 24.46,
+    "end": 24.82
+  },
+  {
+    "word": "mati",
+    "start": 24.82,
+    "end": 25.24
+  },
+  {
+    "word": "padahal",
+    "start": 26.14,
+    "end": 26.44
+  },
+  {
+    "word": "besok",
+    "start": 26.44,
+    "end": 26.66
+  },
+  {
+    "word": "pagi",
+    "start": 26.66,
+    "end": 27.18
+  },
+  {
+    "word": "harus",
+    "start": 27.18,
+    "end": 27.72
+  },
+  {
+    "word": "bangun",
+    "start": 27.72,
+    "end": 28.0
+  },
+  {
+    "word": "subuh",
+    "start": 28.0,
+    "end": 28.38
+  },
+  {
+    "word": "matikan",
+    "start": 30.49,
+    "end": 31.47
+  },
+  {
+    "word": "layar",
+    "start": 31.47,
+    "end": 31.89
+  },
+  {
+    "word": "hp",
+    "start": 31.89,
+    "end": 32.35
+  },
+  {
+    "word": "narik",
+    "start": 32.93,
+    "end": 33.61
+  },
+  {
+    "word": "selimut",
+    "start": 33.61,
+    "end": 34.05
+  },
+  {
+    "word": "rapat",
+    "start": 34.05,
+    "end": 34.33
+  },
+  {
+    "word": "rapat",
+    "start": 34.33,
+    "end": 34.85
+  },
+  {
+    "word": "mystery",
+    "start": 37.52,
+    "end": 38.04
+  },
+  {
+    "word": "nomor",
+    "start": 38.04,
+    "end": 38.48
+  },
+  {
+    "word": "urut",
+    "start": 38.48,
+    "end": 38.78
+  },
+  {
+    "word": "wifi",
+    "start": 38.78,
+    "end": 39.4
+  },
+  {
+    "word": "itu",
+    "start": 39.4,
+    "end": 39.78
+  },
+  {
+    "word": "resminya",
+    "start": 39.78,
+    "end": 40.92
+  },
+  {
+    "word": "di",
+    "start": 40.92,
+    "end": 41.0
+  },
+  {
+    "word": "beban",
+    "start": 41.0,
+    "end": 41.26
+  },
+  {
+    "word": "pikiran",
+    "start": 41.26,
+    "end": 41.68
+  },
+  {
+    "word": "malam",
+    "start": 41.68,
+    "end": 42.08
+  },
+  {
+    "word": "ini",
+    "start": 42.08,
+    "end": 42.26
+  }
+]
