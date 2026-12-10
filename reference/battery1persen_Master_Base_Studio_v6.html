@@ -2542,7 +2542,7 @@ function renderSceneAtTimestamp(tAudio, dt, fps = targetFps) {
   ctx.scale(camState.zoom, camState.zoom);
   ctx.translate(-camAnchorX, -camAnchorY);
 
-  drawContextualBackgroundProps(propName, curX, curY, bwNow, bhNow, phase, boilStep);
+  drawContextualBackgroundProps(propName, curX, curY, bwNow, bhNow, phase, boilStep, clampedT);
 
   const groundY = 708;
   const hoverRatio = Math.max(0.75, 1 - curFly / 140);
@@ -2664,7 +2664,7 @@ function renderSceneAtTimestamp(tAudio, dt, fps = targetFps) {
 // =========================================================================
 // 10. PROPORTIONAL CONTEXTUAL PROPS ([PROP: ...])
 // =========================================================================
-function drawContextualBackgroundProps(propName, cx, cy, bw, bh, phase, boilStep) {
+function drawContextualBackgroundProps(propName, cx, cy, bw, bh, phase, boilStep, clampedT) {
   if (drawBgPropV2(ctx, propName, clampedT)) return;
   if (!propName || propName === 'none') return;
   ctx.save();
