@@ -59,7 +59,7 @@ def main():
         reply("\n".join(lines))
         return set_output(False)
 
-    m_prod = re.match(r"^/produksi\s+(\d+)(?:\s*\|\s*topik:\s*([^\r\n]+))?(?:\s+[\s\S]*)?$", body, re.I)
+    m_prod = re.search(r"(?:^|\r?\n)\s*/produksi(?:@\w+)?\s+(\d+)(?:\s*\|\s*topik:\s*([^\r\n]+))?", body, re.M | re.I)
     if m_prod:
         ep = m_prod.group(1).zfill(3)
         raw_top = (m_prod.group(2) or "").strip()
