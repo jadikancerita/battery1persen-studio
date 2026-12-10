@@ -27,7 +27,7 @@ on:
         default: ''
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: produce-ep-${{ github.event.client_payload.episode_id || inputs.episode_id || '016' }}
@@ -49,6 +49,14 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+
+      - name: Ambil input episode dari branch data
+        run: |
+          EP=$(printf "%03d" "$((10#$RAW_EP))")
+          git fetch --depth=1 origin data
+          if git cat-file -e "origin/data:episodes/ep$EP" 2>/dev/null; then
+            git checkout origin/data -- "episodes/ep$EP"
+          fi
 
       - name: Setup Python
         uses: actions/setup-python@v5
@@ -113,17 +121,19 @@ jobs:
 
           run_step "5_mux_ffmpeg" bash pipeline/5_mux_ffmpeg.sh "$EP" "$OUTDIR"
 
-      - name: Commit & Push Episode Outputs
-        run: |
-          EP=$(printf "%03d" "$((10#$RAW_EP))")
-          git config user.name "battery1persen-bot"
-          git config user.email "bot@battery1persen.local"
-          git add "episodes/ep$EP"
-          if ! git diff --cached --quiet; then
-            git commit -m "chore(ep$EP): archive rendered episode assets"
-            git pull --rebase origin main
-            git push origin main
-          fi
+      - name: Simpan hasil sebagai artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: episode-${{ env.RAW_EP }}
+          path: |
+            episodes/ep*/*.mp4
+            episodes/ep*/*.srt
+            episodes/ep*/*.json
+            episodes/ep*/script.md
+            episodes/ep*/pipeline.log
+          retention-days: 7
+          if-no-files-found: ignore
 
       - name: Notify Telegram (Success)
         if: success()
