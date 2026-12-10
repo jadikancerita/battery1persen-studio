@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>battery1persen · Master Base Studio v6 (Headless)</title>
+<title>battery1persen · Master Base Modular</title>
 <style>
 @font-face {
   font-family: 'Patrick Hand';
@@ -13,69 +13,25 @@
   font-display: block;
 }
 * { box-sizing: border-box; }
-html, body {
-  margin: 0;
-  padding: 0;
-  width: 540px;
-  height: 960px;
-  overflow: hidden;
-  background: #d4c6e4;
-  font-family: 'Patrick Hand', cursive, sans-serif;
-}
-canvas#stage {
-  display: block;
-  width: 540px;
-  height: 960px;
-}
-/* Safe-zone overlay tidak pernah ikut dirender */
-#safeOverlay, [hidden] {
-  display: none !important;
-  visibility: hidden !important;
-}
+html, body { margin: 0; padding: 0; background: #171615; color: #f3eee4; font-family: 'Patrick Hand', cursive, sans-serif; }
+.app { max-width: 540px; margin: 0 auto; padding: 10px; display: flex; flex-direction: column; align-items: center; gap: 8px; }
+canvas#stage { display: block; width: min(88vw, 340px); aspect-ratio: 9/16; border-radius: 16px; border: 2px solid #3c3834; }
+.bar { display: flex; gap: 8px; }
+button { font-family: inherit; font-size: 15px; padding: 7px 12px; border-radius: 10px; border: 2px solid #1d1b19; background: #f7dc6f; color: #1d1b19; font-weight: bold; cursor: pointer; }
 </style>
 </head>
 <body>
-<canvas id="stage" width="540" height="960"></canvas>
-<div id="safeOverlay" hidden></div>
-
-<!-- Kontainer DOM tersembunyi untuk kompatibilitas penuh dengan renderer.js asli tanpa modifikasi -->
-<div hidden>
-  <h1 id="headerTitle"></h1>
-  <span id="modeBadge"></span>
-  <span id="syncBadge"></span>
-  <div id="gateDetailBox"></div>
-  <span id="timeReadout"></span>
-  <input type="file" id="audioInput">
-  <input type="file" id="srtInput">
-  <input type="file" id="wordsInput">
-  <input type="file" id="bundleInput">
-  <button id="btnSim"></button>
-  <button id="btnPlay"></button>
-  <button id="btnRestart"></button>
-  <button id="btnRecord"></button>
-  <span id="activeSubModeLabel"></span>
-  <div id="subModePills"></div>
-  <span id="activePoseLabel"></span>
-  <div id="posePills"></div>
-  <span id="activeShotLabel"></span>
-  <div id="shotPills"></div>
-  <span id="activePropLabel"></span>
-  <div id="propPills"></div>
-  <input type="checkbox" id="chkSafe">
-  <input type="text" id="epNumInput" value="013">
-  <input type="text" id="epTitleInput" value="Hujan & Jemuran">
-  <textarea id="scriptInput"></textarea>
-  <textarea id="srtEditor"></textarea>
-  <textarea id="wordsEditor"></textarea>
-  <button id="btnApplyEditors"></button>
-  <button id="btnExportBundle"></button>
-  <div id="cueList"></div>
-  <div id="ciCmd"></div>
-  <button id="btnCopyCi"></button>
-  <div id="toastMsg"></div>
-  <audio id="voAudio" preload="auto"></audio>
+<div class="app">
+  <div id="headerTitle" style="color:#f7dc6f;font-size:17px;">battery1persen · Master Base</div>
+  <canvas id="stage" width="540" height="960"></canvas>
+  <div class="bar" id="previewControls">
+    <button id="btnSim">▶ Test Simulasi</button>
+    <button id="btnReset">↺ Ulang</button>
+  </div>
 </div>
-
-<script src="./renderer.js"></script>
+<script src="./js/parser.js"></script>
+<script src="./js/character.js"></script>
+<script src="./js/stage.js"></script>
+<script src="./js/core.js"></script>
 </body>
 </html>

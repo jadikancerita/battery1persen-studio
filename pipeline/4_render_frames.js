@@ -1,86 +1,78 @@
-const fs = require('fs');
-const path = require('path');
-const { chromium } = require('playwright');
+const fs = require("fs");
+const path = require("path");
+const { spawn } = require("child_process");
+const { chromium } = require("playwright");
 
-function parseArgs(argv) {
+function parseArgs() {
   const args = {};
-  for (let i = 2; i < argv.length; i += 2) {
-    args[argv[i].replace(/^--/, '')] = argv[i + 1];
+  for (let i = 2; i < process.argv.length; i += 2) {
+    args[process.argv[i].replace(/^--/, "")] = process.argv[i + 1];
   }
   return args;
 }
 
 (async () => {
-  const args = parseArgs(process.argv);
-  const htmlPath = path.resolve(args.html || 'master-base/index.html');
+  const args = parseArgs();
+  const htmlPath = path.resolve(args.html || "master-base/index.html");
+  const registryPath = path.resolve(args.registry || "master-base/assets_library.json");
   const outDir = path.resolve(args.outdir);
-  const framesDir = path.join(outDir, 'frames');
-  const highlightMode = args.submode || 'clean_srt';
+  const subtitleMode = args.submode || "clean_srt";
 
-  fs.mkdirSync(framesDir, { recursive: true });
+  const meta = JSON.parse(fs.readFileSync(path.join(outDir, "meta.json"), "utf8"));
+  const scriptMd = fs.readFileSync(path.join(outDir, "script.md"), "utf8");
+  const srtText = fs.readFileSync(path.join(outDir, "subtitles.srt"), "utf8");
+  const wordsJson = JSON.parse(fs.readFileSync(path.join(outDir, "words.json"), "utf8"));
+  const audioEnvelope = JSON.parse(fs.readFileSync(path.join(outDir, "audio_envelope.json"), "utf8"));
+  const assetsRegistry = fs.existsSync(registryPath) ? JSON.parse(fs.readFileSync(registryPath, "utf8")) : null;
 
-  const meta = JSON.parse(fs.readFileSync(path.join(outDir, 'meta.json'), 'utf8'));
-  const scriptMd = fs.readFileSync(path.join(outDir, 'script.md'), 'utf8');
-  const subtitlesSrt = fs.readFileSync(path.join(outDir, 'subtitles.srt'), 'utf8');
-  const wordsJson = JSON.parse(fs.readFileSync(path.join(outDir, 'words.json'), 'utf8'));
-  const audioEnvelope = JSON.parse(fs.readFileSync(path.join(outDir, 'audio_envelope.json'), 'utf8'));
-
-  const fps = Number(meta.fps || 30);
+  const fps = meta.fps || 30;
   const voDurationSec = Number(meta.voDurationSec);
   const totalFrames = Math.round(voDurationSec * fps);
+  const rawVideoPath = path.join(outDir, "visual_raw.mp4");
 
-  const browser = await chromium.launch({
-    headless: true,
-    args: ['--no-sandbox', '--disable-dev-shm-usage']
-  });
-
-  const context = await browser.newContext({
-    viewport: { width: 540, height: 960 },
-    deviceScaleFactor: 1
-  });
-
+  const browser = await chromium.launch({ headless: true, args: ["--no-sandbox", "--disable-dev-shm-usage"] });
+  const context = await browser.newContext({ viewport: { width: 540, height: 960 }, deviceScaleFactor: 2 });
   const page = await context.newPage();
-  await page.goto('file://' + htmlPath, { waitUntil: 'load' });
+  await page.addInitScript(() => { window.__MASTERBASE_HEADLESS__ = true; });
+  await page.goto("file://" + htmlPath, { waitUntil: "load" });
+  await page.evaluate(() => document.fonts.ready);
 
-  // Wajib tunggu font lokal Patrick Hand siap sebelum frame pertama
-  await page.evaluate(async () => {
-    await document.fonts.ready;
-    const overlay = document.getElementById('safeOverlay');
-    if (overlay) overlay.remove();
+  await page.evaluate(() => {
+    document.body.style.margin = "0";
+    document.body.style.overflow = "hidden";
+    const stage = document.getElementById("stage");
+    Object.assign(stage.style, { position: "fixed", top: "0", left: "0", width: "540px", height: "960px", zIndex: "99999" });
   });
 
-  const gate = await page.evaluate((bundle) => {
-    return window.initEpisode(bundle);
+  const validation = await page.evaluate(bundle => {
+    window.initEpisode(bundle);
+    return window.validateSyncIntegrity();
   }, {
-    episodeNum: meta.episodeNum,
-    episodeTitle: meta.episodeTitle,
-    scriptMd,
-    subtitlesSrt,
-    wordsJson,
-    audioEnvelope,
-    voDurationSec,
-    fps,
-    highlightMode
+    episodeNum: meta.episodeNum, episodeTitle: meta.episodeTitle,
+    script: scriptMd, srt: srtText, words: wordsJson,
+    audioEnvelope, voDurationSec, subtitleMode, assetsRegistry
   });
 
-  if (!gate || !gate.valid) {
-    console.error('[FATAL] Render dibatalkan karena Sync Gate gagal:', gate && gate.errors);
+  if (!validation.ok) {
+    console.error("[FATAL] Sync Integrity Gate GAGAL:", validation.errors);
     await browser.close();
     process.exit(1);
   }
 
-  for (let i = 0; i < totalFrames; i++) {
-    const dataUrl = await page.evaluate(({ idx, rate }) => {
-      window.renderFrameAt(idx, rate);
-      const canvas = document.getElementById('stage');
-      return canvas.toDataURL('image/png');
-    }, { idx: i, rate: fps });
+  const ffmpeg = spawn("ffmpeg", [
+    "-y", "-f", "image2pipe", "-vcodec", "png", "-r", String(fps), "-i", "-",
+    "-c:v", "libx264", "-preset", "fast", "-crf", "16", "-pix_fmt", "yuv420p", rawVideoPath
+  ], { stdio: ["pipe", "inherit", "inherit"] });
 
-    const base64Data = dataUrl.replace(/^data:image\/png;base64,/, '');
-    const frameFile = path.join(framesDir, `frame_${String(i).padStart(6, '0')}.png`);
-    fs.writeFileSync(frameFile, Buffer.from(base64Data, 'base64'));
+  const stageHandle = await page.$("#stage");
+  for (let frameIdx = 0; frameIdx < totalFrames; frameIdx++) {
+    await page.evaluate(({ f, rate }) => window.renderFrameAt(f, rate), { f: frameIdx, rate: fps });
+    const pngBuf = await stageHandle.screenshot({ type: "png" });
+    if (!ffmpeg.stdin.write(pngBuf)) await new Promise(r => ffmpeg.stdin.once("drain", r));
   }
 
+  ffmpeg.stdin.end();
+  await new Promise((resolve, reject) => ffmpeg.on("close", c => c === 0 ? resolve() : reject(new Error(`FFmpeg exit ${c}`))));
   await browser.close();
-  console.log(`[OK] Render deterministik 540x960 selesai: ${totalFrames} PNG frames`);
+  console.log(`[OK] Render selesai: ${totalFrames} frame -> ${rawVideoPath}`);
 })();
