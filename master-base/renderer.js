@@ -1794,7 +1794,7 @@ function renderSceneAtTimestamp(tAudio, dt, fps = targetFps) {
   const curLookX = springs.eyeLookX.step(tLookX, dt);
   const curLookY = springs.eyeLookY.step(tLookY, dt);
   const curEarDroop = springs.earDroop.step(tEarDroop, dt);
-  const curSmile = springs.smile.step(tSmile, dt);
+  let curSmile = springs.smile.step(tSmile, dt);
 
   const bwNow = (152 + curSprawl * 10 + curMelt * 22) * curSquashX;
   const bhNow = (230 - curSlouchH) * curSquashY;
