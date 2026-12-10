@@ -289,6 +289,38 @@
       "tiltAmp": 0.036,
       "dolly": 0.08
     },
+    "medium": {
+      "zoom": 1.04,
+      "anchor": "body",
+      "panX": 0,
+      "panY": 0,
+      "tiltAmp": 0.0,
+      "dolly": 0.0
+    },
+    "closeup_face": {
+      "zoom": 1.32,
+      "anchor": "head",
+      "panX": 0,
+      "panY": 16,
+      "tiltAmp": 0.01,
+      "dolly": 0.02
+    },
+    "low_floor": {
+      "zoom": 1.2,
+      "anchor": "floor",
+      "panX": 0,
+      "panY": -52,
+      "tiltAmp": 0.015,
+      "dolly": 0.0
+    },
+    "dolly_tilt": {
+      "zoom": 1.12,
+      "anchor": "head",
+      "panX": -6,
+      "panY": 6,
+      "tiltAmp": 0.036,
+      "dolly": 0.08
+    },
     "close_up": {
       "zoom": 1.5,
       "anchor": "head",
