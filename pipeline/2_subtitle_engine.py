@@ -69,7 +69,6 @@ def clean_indonesian_words(text: str) -> list[str]:
     # Hapus seluruh tanda baca/simbol dan pisahkan batas huruf-angka
     s = re.sub(r"[^a-z0-9\s]+", " ", s)
     s = re.sub(r"([a-z])(\d)", r"\1 \2", s)
-    s = re.sub(r"(\d)([a-z])/g", r"\1 \2", s)
     s = re.sub(r"(\d)([a-z])", r"\1 \2", s)
 
     tokens: list[str] = []
@@ -150,7 +149,7 @@ def main() -> None:
     if not raw_words:
         raise RuntimeError("ASR tidak mendeteksi kata pada audio VO.")
 
-    # Kelompokkan maksimal 6 kata bersih (= maks 2 baris x 3 kata)
+    # Maksimal 6 kata bersih per layar (= maks 2 baris x 3 kata)
     cues: list[list[dict]] = []
     chunk: list[dict] = []
     for w in raw_words:
