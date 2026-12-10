@@ -1,3 +1,4 @@
+import time
 import argparse
 import glob
 import json
@@ -234,16 +235,12 @@ def generate_script_with_gemini(topic: str, ep_num: str) -> str:
     from google.genai import types
 
     client = genai.Client(api_key=api_key)
-    candidates = list(
-        dict.fromkeys(
-            [
-                os.environ.get("GEMINI_SCRIPT_MODEL", "gemini-2.5-flash"),
-                "gemini-2.5-flash",
-                "gemini-2.5-flash-lite",
-                *discover_text_models(client),
-            ]
-        )
-    )
+    models = list(dict.fromkeys([
+        os.environ.get("GEMINI_SCRIPT_MODEL", "gemini-2.5-flash"),
+        "gemini-2.5-flash",
+        "gemini-2.5-flash-lite",
+        "gemini-3-flash-preview",
+    ]))
     prompt = f"Buat naskah Episode #{ep_num} dengan topik: {topic}"
     last_errors: list[str] = []
 
@@ -251,12 +248,16 @@ def generate_script_with_gemini(topic: str, ep_num: str) -> str:
         user_msg = prompt
         if last_errors:
             user_msg += (
-                "\n\nPERBAIKI KESALAHAN VALIDASI BERIKUT (gunakan HANYA nilai di dalam enum tertutup):\n- "
-                + "\n- ".join(last_errors)
+                "
+
+PERBAIKI KESALAHAN VALIDASI BERIKUT (gunakan HANYA nilai di dalam enum tertutup):
+- "
+                + "
+- ".join(last_errors)
             )
         resp = None
         last_api_err = None
-        for model_name in candidates:
+        for idx_m, model_name in enumerate(models):
             try:
                 resp = client.models.generate_content(
                     model=model_name,
@@ -266,23 +267,30 @@ def generate_script_with_gemini(topic: str, ep_num: str) -> str:
                         temperature=0.65,
                     ),
                 )
+                print(f"[OK] Script dibuat dengan model: {model_name}")
                 break
             except Exception as api_exc:
                 last_api_err = api_exc
-                if "404" in str(api_exc) or "NOT_FOUND" in str(api_exc):
+                err_s = str(api_exc)
+                if any(k in err_s for k in ("503", "UNAVAILABLE", "429", "RESOURCE_EXHAUSTED", "404", "NOT_FOUND")):
+                    wait_s = min(15, 4 * (idx_m + 1))
+                    print(f"[WARN] {model_name} sibuk/tidak tersedia ({err_s[:90]}), tunggu {wait_s}s & ganti model...")
+                    time.sleep(wait_s)
                     continue
                 raise
         if resp is None:
-            raise RuntimeError(f"Semua model teks Gemini gagal: {last_api_err}")
+            raise RuntimeError(f"Semua model teks Gemini sedang sibuk (503/429): {last_api_err}")
 
         candidate = (resp.text or "").strip()
-        candidate = re.sub(r"^```[a-zA-Z]*\n|\n```$", "", candidate).strip()
+        candidate = re.sub(r"^```[a-zA-Z]*
+|
+```$", "", candidate).strip()
         last_errors = validate_script_contract(candidate)
         if not last_errors:
             return candidate
         print(f"[WARN] Validasi Gemini gagal (percobaan {attempt + 1}/3): {last_errors}")
 
-    raise RuntimeError(f"Gemini gagal memenuhi kontrak enum setelah 3x percobaan: {last_errors}")
+    raise RuntimeError(f"Gemini gagal memenuhi kontrak enum setelah 2x pengulangan: {last_errors}")
 
 
 def resolve_riko_vo_source(vo_arg: str, outdir: str) -> str:
