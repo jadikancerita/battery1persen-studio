@@ -32,9 +32,6 @@ battery1persen-studio/
 │   ├── 4_render_frames.js              # Loop render deterministik frame-by-frame via Playwright
 │   ├── 5_mux_ffmpeg.sh                 # Penggabungan visual_raw.mp4 + vo.wav -> battery1persen_epXXX.mp4
 │   └── 6_telegram_notify.py            # Pelaporan status started, failed (beserta traceback), dan MP4
-├── bot/
-│   ├── telegram_bot.py                 # Handler perintah & interaksi bot Telegram
-│   └── telegram_trigger_bot.py         # Pemicu workflow & pengunggah input naskah/VO
 ├── reference/
 │   └── battery1persen_Master_Base_Studio_v6.html  # Referensi visual kanonik v6
 ├── tests/
@@ -94,3 +91,9 @@ Saat terjadi error di Termux atau GitHub Actions, AI dilarang menebak penyebabny
 1. **Selaraskan Cabang Sebelum Mengubah Kode:** Selalu jalankan `git fetch origin && git pull --rebase origin main` sebelum mengedit file di Termux agar tidak bentrok dengan *commit* otomatis dari `battery1persen-bot`.
 2. **Perintah Aman Termux:** Saat memberikan perintah penulisan file di terminal Android, pecah per satu file (`cat << 'EOF' > path/file`) dan gunakan *raw-string* (`r"""..."""`) untuk regex Python agar terhindar dari kesalahan *escape* maupun pemotongan *clipboard*.
 3. **Kebersihan Repositori:** Jangan pernah meng-commit `node_modules/`, `__pycache__/`, `bot.log`, `vo_raw.pcm`, atau `visual_raw.mp4`.
+
+
+## Alur Branch
+- `main`: kode saja, ubah lewat Pull Request.
+- `data`: input bot (`episodes/`).
+- Hasil render: artifact GitHub Actions (7 hari) dan Telegram.

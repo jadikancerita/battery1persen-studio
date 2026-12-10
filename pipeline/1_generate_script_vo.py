@@ -107,7 +107,7 @@ ATURAN GAYA & STRUKTUR:
 
 def normalize_external_script(raw_text: str) -> str:
     out_lines: list[str] = []
-    expanded = re.sub(r'\s+(?=\[(?:POSE|EMOTION|DELIVERY|PACE|PITCH|INTENSITY|PAUSE|INHALE|EXHALE|CHUCKLE|MURMUR|SIGH|SNEEZE)|")', '\n', raw_text)
+    expanded = re.sub(r'\s+(?=\[(?:POSE|EMOTION|DELIVERY|PACE|PITCH|INTENSITY|PAUSE|INHALE|EXHALE|CHUCKLE|MURMUR|SIGH|SNEEZE))|(?<=\])\s+(?=")', '\n', raw_text)
     for raw_line in expanded.splitlines():
         line = raw_line.strip()
         if not line:

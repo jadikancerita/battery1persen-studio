@@ -1,6 +1,9 @@
 export default {
   async fetch(req, env) {
     if (req.method !== "POST") return new Response("OK");
+    if (!env.WEBHOOK_SECRET || req.headers.get("X-Telegram-Bot-Api-Secret-Token") !== env.WEBHOOK_SECRET) {
+      return new Response("Forbidden", { status: 403 });
+    }
     const { message: m } = await req.json().catch(() => ({}));
     if (!m?.chat) return new Response("OK");
 
@@ -17,15 +20,14 @@ export default {
         body: JSON.stringify({ chat_id: cid, text: t.slice(0, 4000) }),
       });
 
-    if (env.ALLOWED_CHAT_IDS) {
-      const allowed = env.ALLOWED_CHAT_IDS.split(",").map((s) => s.trim()).filter(Boolean);
-      if (allowed.length > 0 && !allowed.includes(cid)) {
-        await say("⛔ Akses ditolak.");
-        return new Response("OK");
-      }
+    const allowed = (env.ALLOWED_CHAT_IDS || "").split(",").map((x) => x.trim()).filter(Boolean);
+    if (!allowed.includes(cid)) {
+      await say(`⛔ Akses ditolak. Chat ID Anda: ${cid}`);
+      return new Response("OK");
     }
 
     const gh = `https://api.github.com/repos/${ghRepo}`;
+    const branch = "data"; // input bot, terpisah dari kode di main
     const hd = {
       Authorization: `Bearer ${ghTok}`,
       Accept: "application/vnd.github+json",
@@ -44,19 +46,19 @@ export default {
     const txtB64 = (s) => b64(new TextEncoder().encode(s).buffer);
 
     const getTextFile = async (p) => {
-      const r = await fetch(`${gh}/contents/${p}`, { headers: hd });
+      const r = await fetch(`${gh}/contents/${p}?ref=${branch}`, { headers: hd });
       if (!r.ok) return null;
       const d = await r.json();
       return d.content ? atob(d.content.replace(/\n/g, "")).trim() : null;
     };
 
     const put = async (p, content) => {
-      const ex = await fetch(`${gh}/contents/${p}`, { headers: hd });
+      const ex = await fetch(`${gh}/contents/${p}?ref=${branch}`, { headers: hd });
       const sha = ex.ok ? (await ex.json()).sha : undefined;
       const r = await fetch(`${gh}/contents/${p}`, {
         method: "PUT",
         headers: hd,
-        body: JSON.stringify({ message: `bot: ${p}`, content, sha }),
+        body: JSON.stringify({ message: `bot: ${p}`, content, sha, branch }),
       });
       if (!r.ok) throw new Error(`GitHub upload gagal (${r.status})`);
     };
