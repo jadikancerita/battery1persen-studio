@@ -59,9 +59,14 @@ def main():
         reply("\n".join(lines))
         return set_output(False)
 
-    m_prod = re.match(r"^/produksi\s+(\d+)\s*\|\s*topik:\s*(.+)$", body, re.I)
+    m_prod = re.match(r"^/produksi\s+(\d+)(?:\s*\|\s*topik:\s*([^\r\n]+))?(?:\s+[\s\S]*)?$", body, re.I)
     if m_prod:
-        ep, topic = m_prod.group(1).zfill(3), m_prod.group(2).strip()
+        ep = m_prod.group(1).zfill(3)
+        raw_top = (m_prod.group(2) or "").strip()
+        if not raw_top:
+            lines = [l.strip() for l in body.splitlines()[1:] if l.strip() and not l.strip().startswith("http")]
+            raw_top = lines[0][:120] if lines else f"Episode {ep}"
+        topic = raw_top
         reply(f"🚀 **Ep. #{ep}** diproses oleh GitHub Bot (`{topic}`). Video MP4 akan dikirim ke Telegram setelah selesai.")
         return set_output(True, ep, topic)
 
