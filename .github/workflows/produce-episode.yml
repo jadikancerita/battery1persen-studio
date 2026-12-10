@@ -109,7 +109,7 @@ jobs:
         run: |
           EP=$(printf "%03d" "$((10#$RAW_EP))")
           MP4=$(ls workspace/episodes/ep$EP/*.mp4 | head -n 1)
-          gh release create "ep-$EP" "$MP4" --title "Episode $EP" --notes "Rendered via GitHub Bot" --clobber || true
+          gh release create "ep-$EP" "$MP4" --title "Episode $EP" --notes "Rendered via GitHub Bot" || gh release upload "ep-$EP" "$MP4" --clobber
           python pipeline/6_telegram_notify.py --status success --episode "$EP" --outdir "workspace/episodes/ep$EP" --chat-id "$CID"
 
       - name: Notify Failed
