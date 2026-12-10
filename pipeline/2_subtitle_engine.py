@@ -52,14 +52,15 @@ def clean_indonesian_words(text: str) -> list[str]:
     s = unicodedata.normalize("NFKD", str(text or ""))
     s = s.encode("ascii", "ignore").decode("ascii").lower()
 
-    # Gabungkan tanda petik dalam kata (mis. "jum'at" -> "jumat")
+    # Satukan apostrof internal (mis. "jum'at" -> "jumat")
     s = s.replace("'", "").replace("`", "")
 
-    # Rapikan format angka ribuan & desimal sebelum tanda baca dihapus
+    # Rapikan format ribuan titik (15.000 -> 15000) & desimal koma (3,5 -> 3 koma 5)
     s = re.sub(r"(\d)\.(\d{3})(?!\d)", r"\1\2", s)
     s = re.sub(r"(\d),(\d)", r"\1 koma \2", s)
 
-    # Ubah simbol umum menjadi kata bahasa Indonesia
+    # Konversi mata uang & simbol umum ke bahasa Indonesia sebelum dibersihkan
+    s = re.sub(r"\brp\.?\s*(\d+)\b", r"\1 rupiah", s)
     s = s.replace("%", " persen ")
     s = s.replace("&", " dan ")
     s = s.replace("+", " tambah ")
@@ -68,10 +69,10 @@ def clean_indonesian_words(text: str) -> list[str]:
     # Hapus seluruh tanda baca/simbol dan pisahkan batas huruf-angka
     s = re.sub(r"[^a-z0-9\s]+", " ", s)
     s = re.sub(r"([a-z])(\d)", r"\1 \2", s)
+    s = re.sub(r"(\d)([a-z])/g", r"\1 \2", s)
     s = re.sub(r"(\d)([a-z])", r"\1 \2", s)
 
-    # Konversi seluruh angka ke kata dan sisakan hanya huruf kecil a-z
-    tokens = []
+    tokens: list[str] = []
     for tok in s.split():
         if tok.isdigit():
             kata_angka = angka_ke_kata_id(tok)
@@ -79,6 +80,7 @@ def clean_indonesian_words(text: str) -> list[str]:
                 tokens.extend(kata_angka.split())
         else:
             cleaned_tok = re.sub(r"[^a-z]", "", tok)
+            # Pangkas huruf berulang >=3 dari artefak ASR ("yaaa" -> "ya")
             cleaned_tok = re.sub(r"([a-z])\1{2,}", r"\1", cleaned_tok)
             if cleaned_tok:
                 tokens.append(cleaned_tok)
@@ -121,7 +123,7 @@ def main() -> None:
     model = WhisperModel(model_size, device="cpu", compute_type="int8")
     segments, _ = model.transcribe(args.wav, language="id", word_timestamps=True, vad_filter=True)
 
-    raw_words = []
+    raw_words: list[dict] = []
     for seg in segments:
         for w in (seg.words or []):
             sub_tokens = clean_indonesian_words(w.word)
@@ -148,9 +150,9 @@ def main() -> None:
     if not raw_words:
         raise RuntimeError("ASR tidak mendeteksi kata pada audio VO.")
 
-    # Maksimal 2 baris x 3 kata = 6 kata per layar subtitle
-    cues = []
-    chunk = []
+    # Kelompokkan maksimal 6 kata bersih (= maks 2 baris x 3 kata)
+    cues: list[list[dict]] = []
+    chunk: list[dict] = []
     for w in raw_words:
         if chunk:
             gap = w["start"] - chunk[-1]["end"]
@@ -161,8 +163,8 @@ def main() -> None:
     if chunk:
         cues.append(chunk)
 
-    srt_blocks = []
-    words_out = []
+    srt_blocks: list[str] = []
+    words_out: list[dict] = []
     for idx, grp in enumerate(cues, start=1):
         c_start = grp[0]["start"]
         c_end = grp[-1]["end"]
