@@ -1,7 +1,10 @@
 node_modules/
 pipeline/node_modules/
 __pycache__/
+pipeline/__pycache__/
 *.pyc
-*.raw_tts
-episodes/*/frames/
-tests/golden/diffs/
+*.pyo
+.DS_Store
+episodes/**/vo_raw.pcm
+episodes/**/visual_raw.mp4
+bot.log
