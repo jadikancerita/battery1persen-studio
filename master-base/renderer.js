@@ -1,4 +1,65 @@
 (() => {
+  // === 5 SMART SYSTEMS UPGRADE (#3): SHOT, POSE, EXPR, ACTING, LIP-SYNC ===
+  let _v3HoldCue = null, _v3HoldUntil = -1;
+  function resolveComedicHoldCueV3(activeCue, cues, tAudio) {
+    if (activeCue) {
+      const isPunch = activeCue.shot === 'punchline_snap' || /\[CHUCKLE\]/i.test(activeCue.rawTag || '');
+      if (isPunch) { _v3HoldCue = activeCue; _v3HoldUntil = activeCue.end + 0.38; }
+      return activeCue;
+    }
+    if (_v3HoldCue && tAudio <= _v3HoldUntil && tAudio >= _v3HoldCue.end) return _v3HoldCue;
+    return null;
+  }
+  function refineSpeechPhonemesV3(speech, activeWordObj, tAudio) {
+    if (!speech || !activeWordObj || !activeWordObj.word) return speech;
+    const w = String(activeWordObj.word).toLowerCase().replace(/[^a-z]/g, '');
+    if (!w) return speech;
+    const dur = Math.max(0.05, activeWordObj.end - activeWordObj.start);
+    const prog = Math.max(0, Math.min(0.999, (tAudio - activeWordObj.start) / dur));
+    const ch = w[Math.floor(prog * w.length)];
+    if ('mbp'.includes(ch)) return { ...speech, open: Math.min(speech.open, 0.04), shape: 'closed' };
+    if ('ou'.includes(ch) && speech.open > 0.14) return { ...speech, open: speech.open * 0.72, shape: 'roundOU' };
+    return speech;
+  }
+  function applySmoothShotV3(cam, refCue, activeCue, tAudio) {
+    const dur = activeCue ? Math.max(0.25, activeCue.end - activeCue.start) : 1.0;
+    const p = activeCue ? Math.max(0, Math.min(1, (tAudio - activeCue.start) / dur)) : 1.0;
+    const ease = p * p * (3 - 2 * p);
+    if (refCue && (refCue.shot === 'closeup_face' || refCue.shot === 'punchline_snap')) {
+      cam.zoom = 1.0 + (cam.zoom - 1.0) * (0.45 + 0.55 * ease);
+    }
+  }
+  function drawFocusVignetteV3(ctx, W, H, cam, refCue) {
+    const z = cam ? cam.zoom : 1.0;
+    const isClose = refCue && (refCue.shot === 'closeup_face' || refCue.shot === 'punchline_snap');
+    if (!isClose && z <= 1.12) return;
+    const alpha = Math.min(0.28, (isClose ? 0.18 : 0.08) + Math.max(0, z - 1.1) * 0.25);
+    ctx.save();
+    const g = ctx.createRadialGradient(W * 0.5, H * 0.52, 165, W * 0.5, H * 0.52, 510);
+    g.addColorStop(0, 'rgba(20,18,16,0)'); g.addColorStop(1, `rgba(20,18,16,${alpha.toFixed(3)})`);
+    ctx.fillStyle = g; ctx.fillRect(0, 0, W, H); ctx.restore();
+  }
+  function computeActingAndExprV3(base, activeCue, tAudio, phase) {
+    const out = { ...base };
+    if (activeCue) {
+      const dur = activeCue.end - activeCue.start;
+      const p = (tAudio - activeCue.start) / Math.max(0.1, dur);
+      if (dur > 3.0 && p > 0.42 && p < 0.82) {
+        const w = Math.sin(((p - 0.42) / 0.40) * Math.PI);
+        out.cx += Math.sin(phase * 1.7) * 5.5 * w;
+        out.earDroop += 0.16 * w;
+        out.wingAngleL += 0.09 * w;
+        out.eyeLookX += 2.2 * w;
+      }
+    }
+    const expr = (activeCue && activeCue.expr) ? String(activeCue.expr).toLowerCase() : '';
+    if (expr === 'shocked') { out.browMode = 'shocked'; out.eyeMode = 'wide'; out.lidDrop = 0.18; out.pupilR = 3.2; }
+    else if (expr === 'deadpan') { out.browMode = 'flat'; out.lidDrop = 0.84; out.catSmileLevel = 0.05; }
+    else if (expr === 'smug') { out.browMode = 'smug'; out.catSmileLevel = 0.78; out.lidDrop = 0.68; }
+    else if (expr === 'sad') { out.browMode = 'sad'; out.earDroop = Math.max(out.earDroop, 0.65); out.catSmileLevel = 0.1; }
+    return out;
+  }
+
   // === SMART ANIMATION, 2.5D PROPS & 4-LAYER PARALLAX BG (#2) ===
   let v2AntTimer = 0, v2AntPose = '', v2VoEnergy = 0.72, _v2PaperPat = null;
   function stepSmartMotionV2(poseChanged, poseName, smoothMouth, dt) {
@@ -471,7 +532,7 @@ function bindDirectivesToImmutableSrt(srtCues, scriptBlocks, voDur) {
       ...cue,
       pose: blk.pose,
       shot: blk.shot,
-      prop: blk.prop,
+      prop: blk.prop, expr: blk.expr || '', rawTag: blk.rawTag || '',
       bg: blk.bg
     });
 
@@ -1335,7 +1396,8 @@ function renderSceneAtTimestamp(tAudio, dt, fps = targetFps) {
     lastActiveIdx = activeIdx;
   }
 
-  let refCue = activeCue;
+  const _heldCue3 = resolveComedicHoldCueV3(activeCue, boundTimelineCues, clampedT);
+  let refCue = _heldCue3 || activeCue;
   if (!refCue) {
     for (let i = boundTimelineCues.length - 1; i >= 0; i--) {
       if (clampedT >= boundTimelineCues[i].start) { refCue = boundTimelineCues[i]; break; }
@@ -1364,7 +1426,7 @@ function renderSceneAtTimestamp(tAudio, dt, fps = targetFps) {
 
   drawSmartBgV2(ctx, W, H, curBg, (typeof camState !== 'undefined' ? camState.panX : 0));
 
-  const speech = analyzeSpeechPhonemeAtTime(clampedT, fps, activeCue, activeWordObj);
+  const speech = refineSpeechPhonemesV3(analyzeSpeechPhonemeAtTime(clampedT, fps, activeCue, activeWordObj), activeWordObj, clampedT);
   smoothMouth = lerp(smoothMouth, speech.open, 0.42);
 
   const poseName = manualPoseOverride || refCue.pose || 'duduk_tenang';
@@ -1833,6 +1895,7 @@ function renderSceneAtTimestamp(tAudio, dt, fps = targetFps) {
   ctx.save();
   ctx.translate(camAnchorX + camState.panX + camState.shakeX, camAnchorY + camState.panY + camState.shakeY);
   ctx.rotate(camState.tilt);
+  applySmoothShotV3(camState, refCue, _heldCue3 || activeCue, clampedT);
   ctx.scale(camState.zoom, camState.zoom);
   ctx.translate(-camAnchorX, -camAnchorY);
 
@@ -1888,6 +1951,8 @@ function renderSceneAtTimestamp(tAudio, dt, fps = targetFps) {
   ctx.fillText('@jadikancerita', 254, 754);
   ctx.restore();
 
+  const _v3p = computeActingAndExprV3({ cx: curX, earDroop: curEarDroop, wingAngleL: curWingAngL, eyeLookX: curLookX, browMode, eyeMode, lidDrop: curLid, pupilR: curPupilR, catSmileLevel: curSmile }, _heldCue3 || activeCue, clampedT, phase);
+  curX = _v3p.cx; curEarDroop = _v3p.earDroop; curWingAngL = _v3p.wingAngleL; curLookX = _v3p.eyeLookX; browMode = _v3p.browMode; eyeMode = _v3p.eyeMode; curLid = _v3p.lidDrop; curPupilR = _v3p.pupilR; curSmile = _v3p.catSmileLevel;
   drawWingedCatBatteryV6({
     cx: curX,
     cy: curY,
@@ -1933,6 +1998,7 @@ function renderSceneAtTimestamp(tAudio, dt, fps = targetFps) {
 
   ctx.restore();
 
+  drawFocusVignetteV3(ctx, W, H, camState, refCue);
   // Render Subtitle strictly from Immutable SRT + words.json (0ms drift)
   if (activeCue && activeCue.displayText) {
     if (highlightMode === 'word_pill') {

@@ -47,6 +47,7 @@ VALID_BGS = {
     "sage_morning",
 }
 
+VALID_EXPRS = {"neutral", "shocked", "deadpan", "smug", "sad", "panic", "sleepy_heavy"}
 VALID_PROPS = {
     "none",
     "hp_scroll",
