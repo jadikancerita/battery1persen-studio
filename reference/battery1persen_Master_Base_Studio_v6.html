@@ -642,6 +642,144 @@ bash pipeline/5_mux_ffmpeg.sh 013</div>
 
 <script>
 (() => {
+  // === SMART ANIMATION, 2.5D PROPS & 4-LAYER PARALLAX BG (#2) ===
+  let v2AntTimer = 0, v2AntPose = '', v2VoEnergy = 0.72, _v2PaperPat = null;
+  function stepSmartMotionV2(poseChanged, poseName, smoothMouth, dt) {
+    if (poseChanged && ['melotot_atap','ngakak_tertahan','tepar_kasur','ngesot_malas','mikir_keras','babu_pasrah'].includes(poseName)) {
+      v2AntTimer = 0.09; v2AntPose = poseName;
+    }
+    let dy = 0, tilt = 0, sx = 0, sy = 0;
+    if (v2AntTimer > 0) {
+      v2AntTimer = Math.max(0, v2AntTimer - dt);
+      const w = v2AntTimer / 0.09;
+      const up = ['melotot_atap','ngakak_tertahan'].includes(v2AntPose);
+      dy = (up ? 6 : -7) * w; tilt = (up ? 0.035 : -0.04) * w;
+      sx = (up ? 0.06 : -0.05) * w; sy = -sx;
+    }
+    const rawE = Math.min(1, Math.max(0, (smoothMouth || 0) * 1.8));
+    v2VoEnergy += (rawE - v2VoEnergy) * 0.14;
+    return { dy, tilt, sx, sy, voScale: 0.45 + 0.55 * v2VoEnergy };
+  }
+  function drawSmartBgV2(ctx, W, H, curBg, panX) {
+    const [r, g, b] = curBg.map(v => Math.round(v));
+    ctx.fillStyle = `rgb(${r},${g},${b})`; ctx.fillRect(0, 0, W, H);
+    ctx.save();
+    const isNight = b > r + 8 && b > g + 8, isWarm = r > b + 28;
+    const gr = isNight ? ctx.createRadialGradient(W*0.72, H*0.32, 20, W*0.64, H*0.38, 430)
+      : (isWarm ? ctx.createLinearGradient(W, 0, 0, H*0.85) : ctx.createRadialGradient(W*0.25, H*0.18, 30, W*0.35, H*0.28, 460));
+    gr.addColorStop(0, isNight ? 'rgba(255,232,172,0.28)' : 'rgba(255,250,224,0.32)');
+    gr.addColorStop(1, isNight ? 'rgba(34,26,58,0.16)' : 'rgba(70,62,54,0.07)');
+    ctx.fillStyle = gr; ctx.fillRect(0, 0, W, H);
+    if (!_v2PaperPat && typeof document !== 'undefined') {
+      const c = document.createElement('canvas'); c.width = c.height = 128;
+      const x = c.getContext('2d'), im = x.createImageData(128, 128);
+      for (let i = 0; i < im.data.length; i += 4) {
+        const h = (((i * 2654435761) >>> 24) & 255);
+        im.data[i] = im.data[i+1] = im.data[i+2] = h < 128 ? 32 : 252; im.data[i+3] = h % 14;
+      }
+      x.putImageData(im, 0, 0); _v2PaperPat = ctx.createPattern(c, 'repeat');
+    }
+    if (_v2PaperPat) { ctx.fillStyle = _v2PaperPat; ctx.fillRect(0, 0, W, H); }
+    const px = -(panX || 0) * 0.28;
+    ctx.strokeStyle = 'rgba(29,27,25,0.08)'; ctx.fillStyle = 'rgba(29,27,25,0.045)'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(116+px*0.8, 120); ctx.lineTo(116+px*0.8, 666); ctx.moveTo(-40, 666); ctx.lineTo(W+40, 666); ctx.stroke();
+    ctx.beginPath(); ctx.roundRect(34+px*0.65, 294, 72, 7, 3); ctx.roundRect(50+px*0.65, 272, 22, 22, 4); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(472+px*1.1, 145); ctx.lineTo(472+px*1.1, 666); ctx.stroke();
+    const vig = ctx.createRadialGradient(W*0.5, H*0.5, 215, W*0.5, H*0.5, 550);
+    vig.addColorStop(0, 'rgba(29,27,25,0)'); vig.addColorStop(1, 'rgba(29,27,25,0.085)');
+    ctx.fillStyle = vig; ctx.fillRect(0, 0, W, H); ctx.restore();
+  }
+  function drawBgPropV2(ctx, propName, tAudio) {
+    const list = ['hujan_jendela','jam_dinding','komen_melayang','charger_colokan','kipas_angin','galon_kosong'];
+    if (!list.includes(propName)) return false;
+    ctx.save(); ctx.strokeStyle = '#1d1b19'; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    if (propName === 'hujan_jendela') {
+      const wx = 342, wy = 248, ww = 144, wh = 176;
+      ctx.fillStyle = 'rgba(255,252,232,0.14)'; ctx.beginPath();
+      ctx.moveTo(wx, wy+wh); ctx.lineTo(wx-70, wy+wh+135); ctx.lineTo(wx+ww+20, wy+wh+135); ctx.lineTo(wx+ww, wy+wh); ctx.fill();
+      ctx.fillStyle = '#2d354c'; ctx.beginPath(); ctx.roundRect(wx, wy, ww, wh, 10); ctx.fill();
+      ctx.fillStyle = '#fbe38e'; ctx.beginPath(); ctx.arc(wx+106, wy+40, 14, 0, Math.PI*2); ctx.fill();
+      ctx.fillStyle = '#2d354c'; ctx.beginPath(); ctx.arc(wx+113, wy+36, 12, 0, Math.PI*2); ctx.fill();
+      ctx.save(); ctx.beginPath(); ctx.roundRect(wx+4, wy+4, ww-8, wh-8, 8); ctx.clip();
+      ctx.strokeStyle = 'rgba(198,226,255,0.65)'; ctx.lineWidth = 2;
+      for (let i = 0; i < 14; i++) {
+        const rx = wx + ((i*29 + tAudio*65) % (ww+30)) - 15, ry = wy + ((i*41 + tAudio*190) % (wh+20)) - 10;
+        ctx.beginPath(); ctx.moveTo(rx, ry); ctx.lineTo(rx-7, ry+16); ctx.stroke();
+      }
+      ctx.restore();
+      ctx.strokeStyle = '#1d1b19'; ctx.lineWidth = 4.2; ctx.beginPath();
+      ctx.roundRect(wx, wy, ww, wh, 10); ctx.moveTo(wx+ww/2, wy); ctx.lineTo(wx+ww/2, wy+wh);
+      ctx.moveTo(wx, wy+wh*0.52); ctx.lineTo(wx+ww, wy+wh*0.52); ctx.stroke();
+      ctx.fillStyle = '#fffdf6'; ctx.lineWidth = 3.4; ctx.beginPath(); ctx.roundRect(wx-8, wy+wh-2, ww+16, 13, 5); ctx.fill(); ctx.stroke();
+    } else if (propName === 'jam_dinding') {
+      const cx = 422, cy = 295, r = 42;
+      ctx.fillStyle = '#fffdf6'; ctx.lineWidth = 4.2; ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI*2); ctx.fill(); ctx.stroke();
+      for (let h = 0; h < 12; h++) {
+        const a = (h/12)*Math.PI*2; ctx.lineWidth = h%3===0 ? 2.8 : 1.5;
+        ctx.beginPath(); ctx.moveTo(cx+Math.cos(a)*(r-11), cy+Math.sin(a)*(r-11)); ctx.lineTo(cx+Math.cos(a)*(r-6), cy+Math.sin(a)*(r-6)); ctx.stroke();
+      }
+      ctx.lineWidth = 3.2; ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx+14, cy-10); ctx.moveTo(cx, cy); ctx.lineTo(cx-6, cy-24); ctx.stroke();
+      const sa = Math.floor(tAudio)*(Math.PI/30) - Math.PI/2;
+      ctx.strokeStyle = '#de483e'; ctx.lineWidth = 1.8; ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx+Math.cos(sa)*(r-9), cy+Math.sin(sa)*(r-9)); ctx.stroke();
+    } else if (propName === 'komen_melayang') {
+      [{ x:332, y:266+Math.sin(tAudio*2.4)*4, w:152, h:52, heart:true }, { x:356, y:332+Math.cos(tAudio*2.1)*4, w:140, h:46, heart:false }].forEach((b, i) => {
+        ctx.fillStyle = '#fffdf6'; ctx.strokeStyle = '#1d1b19'; ctx.lineWidth = 3.4;
+        ctx.beginPath(); ctx.roundRect(b.x, b.y, b.w, b.h, 14); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = i===0 ? '#f7dc6f' : '#aed6f1'; ctx.beginPath(); ctx.arc(b.x+22, b.y+b.h/2, 12, 0, Math.PI*2); ctx.fill(); ctx.stroke();
+        ctx.strokeStyle = 'rgba(29,27,25,0.65)'; ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.moveTo(b.x+42, b.y+18); ctx.lineTo(b.x+b.w-22, b.y+18); ctx.moveTo(b.x+42, b.y+31); ctx.lineTo(b.x+b.w-44, b.y+31); ctx.stroke();
+        if (b.heart) {
+          ctx.fillStyle = '#e74c3c'; ctx.beginPath(); ctx.arc(b.x+b.w-14, b.y+b.h-6, 5, 0, Math.PI*2); ctx.arc(b.x+b.w-6, b.y+b.h-6, 5, 0, Math.PI*2); ctx.lineTo(b.x+b.w-10, b.y+b.h+4); ctx.fill();
+        }
+      });
+    }
+    else if (propName === 'charger_colokan') {
+      const ox = 428, oy = 548;
+      ctx.fillStyle = '#fffdf6'; ctx.lineWidth = 3.6; ctx.beginPath(); ctx.roundRect(ox, oy, 46, 56, 8); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#e8e1d3'; ctx.beginPath(); ctx.roundRect(ox+10, oy+14, 26, 24, 5); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = Math.sin(tAudio*6) > 0 ? '#de483e' : '#7a2620'; ctx.beginPath(); ctx.arc(ox+23, oy+26, 3.5, 0, Math.PI*2); ctx.fill();
+      ctx.lineWidth = 3.8; ctx.beginPath(); ctx.moveTo(ox+23, oy+38); ctx.bezierCurveTo(ox+23, oy+85, ox-25, oy+115, ox-45, oy+145); ctx.stroke();
+    } else if (propName === 'kipas_angin') {
+      const fx = 434, fy = 528;
+      ctx.fillStyle = '#fffdf6'; ctx.lineWidth = 3.6; ctx.beginPath(); ctx.moveTo(fx, fy+44); ctx.lineTo(fx, fy+150); ctx.stroke();
+      ctx.beginPath(); ctx.roundRect(fx-32, fy+148, 64, 14, 6); ctx.arc(fx, fy, 46, 0, Math.PI*2); ctx.fill(); ctx.stroke();
+      ctx.save(); ctx.translate(fx, fy); ctx.rotate(tAudio*9.5); ctx.fillStyle = '#aed6f1';
+      for (let b = 0; b < 3; b++) { ctx.rotate((Math.PI*2)/3); ctx.beginPath(); ctx.ellipse(0, -18, 9, 20, 0.25, 0, Math.PI*2); ctx.fill(); ctx.stroke(); }
+      ctx.restore();
+    } else if (propName === 'galon_kosong') {
+      const gx = 414, gy = 562;
+      ctx.fillStyle = 'rgba(154,208,245,0.55)'; ctx.lineWidth = 3.8; ctx.beginPath(); ctx.roundRect(gx, gy+24, 66, 114, 16); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#5dade2'; ctx.beginPath(); ctx.roundRect(gx+21, gy+6, 24, 20, 4); ctx.fill(); ctx.stroke();
+    }
+    ctx.restore(); return true;
+  }
+  function drawHandPropV2(ctx, propName, rx1, ry1, bw, bh, tAudio) {
+    if (!['hp_scroll','kopi_panas','mie_instan','laptop_kerja'].includes(propName)) return false;
+    ctx.save(); ctx.strokeStyle = '#1d1b19'; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    if (propName === 'hp_scroll') {
+      const hw = Math.round(bw*0.24), hh = Math.round(bh*0.28);
+      ctx.translate(rx1+2, ry1-hh*0.72); ctx.rotate(-0.2);
+      ctx.fillStyle = '#2c3038'; ctx.lineWidth = 3.2; ctx.beginPath(); ctx.roundRect(0, 0, hw, hh, 8); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#eef6ff'; ctx.beginPath(); ctx.roundRect(3, 6, hw-6, hh-13, 4); ctx.fill(); ctx.clip();
+      const off = (tAudio*28) % 24;
+      for (let c = -1; c < 3; c++) { ctx.fillStyle = c%2===0 ? '#d6eaf8' : '#fdebd0'; ctx.fillRect(6, 8+c*24-off, hw-12, 12); }
+    } else if (propName === 'kopi_panas') {
+      const cw = Math.round(bw*0.22), ch = Math.round(bh*0.15), cx = rx1-2, cy = ry1-ch*0.75;
+      ctx.fillStyle = '#fffdf6'; ctx.lineWidth = 3.2; ctx.beginPath(); ctx.ellipse(cx+cw*0.5, cy+ch+3, cw*0.68, 5, 0, 0, Math.PI*2); ctx.fill(); ctx.stroke();
+      ctx.beginPath(); ctx.roundRect(cx, cy, cw, ch, [3,3,8,8]); ctx.fill(); ctx.stroke();
+      ctx.strokeStyle = 'rgba(29,27,25,0.45)'; ctx.lineWidth = 2;
+      for (let s = 0; s < 3; s++) { const sx = cx+6+s*8, wv = Math.sin(tAudio*3.5+s*1.4)*3; ctx.beginPath(); ctx.moveTo(sx, cy-4); ctx.quadraticCurveTo(sx+wv, cy-14, sx-wv*0.5, cy-24); ctx.stroke(); }
+    } else if (propName === 'mie_instan') {
+      ctx.fillStyle = '#fdebd0'; ctx.lineWidth = 3.2; ctx.beginPath(); ctx.moveTo(rx1, ry1-10); ctx.lineTo(rx1+38, ry1-10); ctx.lineTo(rx1+32, ry1+16); ctx.lineTo(rx1+6, ry1+16); ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(rx1+12, ry1-10); ctx.lineTo(rx1+32, ry1-30); ctx.moveTo(rx1+18, ry1-10); ctx.lineTo(rx1+38, ry1-26); ctx.stroke();
+    } else if (propName === 'laptop_kerja') {
+      ctx.fillStyle = '#d5dbdb'; ctx.lineWidth = 3.2; ctx.beginPath(); ctx.roundRect(rx1-4, ry1-32, 52, 34, 5); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#ebf5fb'; ctx.fillRect(rx1, ry1-28, 44, 26);
+      ctx.fillStyle = '#bdc3c7'; ctx.beginPath(); ctx.roundRect(rx1-12, ry1+2, 60, 9, 4); ctx.fill(); ctx.stroke();
+    }
+    ctx.restore(); return true;
+  }
+
 // =========================================================================
 // 1. DEFAULT EPISODE 013 DATA (PRELOADED FOR INSTANT CHAT PREVIEW)
 // =========================================================================
@@ -776,10 +914,7 @@ const VALID_POSES = new Set([
   'duduk_makan', 'duduk_warung', 'menoleh', 'angguk_hangat'
 ]);
 
-const VALID_PROPS = new Set([
-  'none', 'hp_scroll', 'hujan_jendela', 'kopi_panas',
-  'bantal_selimut', 'jam_dinding', 'komen_melayang'
-]);
+const VALID_PROPS = new Set(['none','hp_scroll','hujan_jendela','kopi_panas','bantal_selimut','jam_dinding','komen_melayang','charger_colokan','kipas_angin','galon_kosong','mie_instan','laptop_kerja']);
 
 // =========================================================================
 // 2. MANDATORY CONTRACT: IMMUTABLE SRT PARSER & DISPLAY-ONLY CLEANER
@@ -1870,8 +2005,7 @@ function renderSceneAtTimestamp(tAudio, dt, fps = targetFps) {
     curBg[c] = lerp(curBg[c], refCue.bg[c], 0.08);
   }
 
-  ctx.fillStyle = `rgb(${Math.round(curBg[0])},${Math.round(curBg[1])},${Math.round(curBg[2])})`;
-  ctx.fillRect(0, 0, W, H);
+  drawSmartBgV2(ctx, W, H, curBg, (typeof camState !== 'undefined' ? camState.panX : 0));
 
   const speech = analyzeSpeechPhonemeAtTime(clampedT, fps, activeCue, activeWordObj);
   smoothMouth = lerp(smoothMouth, speech.open, 0.42);
@@ -1901,18 +2035,19 @@ function renderSceneAtTimestamp(tAudio, dt, fps = targetFps) {
 
   const phase = clampedT * 2.05;
   const boilStep = Math.floor(clampedT * 8); // Controlled 8fps line-boil
-  const breath = Math.sin(phase);
+  const _sm2 = stepSmartMotionV2(poseName !== lastPoseApplied, poseName, typeof smoothMouth !== 'undefined' ? smoothMouth : 0, dt);
+  const breath = Math.sin(phase) * _sm2.voScale;
   const allowNod = !['melotot_atap', 'tepar_kasur', 'mikir_keras', 'ngakak_tertahan'].includes(poseName);
   const nod = computeMicroSleepNod(phase, smoothMouth > 0.16, allowNod);
 
   let tX = 254;
-  let tY = 546 + breath * 2.4 + nod.nodDropY;
-  let tTilt = 0.015 + breath * 0.012 + nod.nodAngle;
+  let tY = 546 + breath * 2.4 + nod.nodDropY + _sm2.dy;
+  let tTilt = 0.015 + breath * 0.012 + nod.nodAngle + _sm2.tilt;
   let tSpineBend = 0.04 + breath * 0.015 + nod.nodAngle * 0.7;
   let tMelt = 0;
   let tSlouchH = 6;
-  let tSquashX = 1.0 + breath * 0.012;
-  let tSquashY = 1.0 - breath * 0.012;
+  let tSquashX = 1.0 + breath * 0.012 + _sm2.sx;
+  let tSquashY = 1.0 - breath * 0.012 + _sm2.sy;
   let tSit = 0;
   let tSprawl = 0;
   let tTepar = 0;
@@ -2464,6 +2599,7 @@ function renderSceneAtTimestamp(tAudio, dt, fps = targetFps) {
 // 10. PROPORTIONAL CONTEXTUAL PROPS ([PROP: ...])
 // =========================================================================
 function drawContextualBackgroundProps(propName, cx, cy, bw, bh, phase, boilStep) {
+  if (drawBgPropV2(ctx, propName, clampedT)) return;
   if (!propName || propName === 'none') return;
   ctx.save();
 
@@ -3179,7 +3315,7 @@ function drawCatBatteryArmsV6(bx, bw, shoulderY, armPose, propName, bodyW, bodyH
     width: 3.8, fill: '#fffdf6', overshoot: 1.5
   });
 
-  if (armPose === 'hold_phone' || propName === 'hp_scroll') {
+  if (drawHandPropV2(ctx, propName, rx1, ry1, bodyW, bodyH, phase / 2.05)) {} else if (armPose === 'hold_phone' || propName === 'hp_scroll') {
     const phW = Math.round(bodyW * 0.13);
     const phH = Math.round(bodyH * 0.17);
     const phX = rx1 + 2;
