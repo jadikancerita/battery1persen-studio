@@ -1,0 +1,41 @@
+name: Cloud Verify & Deploy
+
+on:
+  push:
+    branches: [rombak, main]
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Cek Sintaks Python, JS & JSON di Cloud
+        run: |
+          find pipeline -name "*.py" -exec python -m py_compile {} +
+          find master-base pipeline tests -name "*.js" -exec node --check {} +
+          node --check worker.js
+          jq empty master-base/assets_library.json
+
+      - name: Tes Build Cloudflare Worker (Dry Run)
+        run: npx wrangler@3 deploy --dry-run --outdir=/tmp/worker-dist
+
+  deploy:
+    needs: verify
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Deploy Worker ke Cloudflare
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: npx wrangler@3 deploy
