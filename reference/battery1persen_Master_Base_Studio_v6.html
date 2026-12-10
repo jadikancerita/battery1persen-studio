@@ -2415,7 +2415,7 @@ function renderSceneAtTimestamp(tAudio, dt, fps = targetFps) {
     tSmile = 0.92;
   }
 
-  const curX = springs.x.step(tX, dt);
+  let curX = springs.x.step(tX, dt);
   const curY = springs.y.step(tY, dt);
   const curTilt = springs.tilt.step(tTilt, dt);
   const curSpineBend = springs.spineBend.step(tSpineBend, dt);
@@ -2428,15 +2428,15 @@ function renderSceneAtTimestamp(tAudio, dt, fps = targetFps) {
   const curSprawl = springs.sprawlBlend.step(tSprawl, dt);
   const curTepar = springs.teparBlend.step(tTepar, dt);
   const curFly = springs.flyHeight.step(tFly, dt);
-  const curWingAngL = springs.wingAngleL.step(tWingAngL, dt);
+  let curWingAngL = springs.wingAngleL.step(tWingAngL, dt);
   const curWingAngR = springs.wingAngleR.step(tWingAngR, dt);
   const curWingDroopL = springs.wingDroopL.step(tWingDroopL, dt);
   const curWingDroopR = springs.wingDroopR.step(tWingDroopR, dt);
-  const curLid = springs.lidDrop.step(tLid, dt);
-  const curPupilR = springs.pupilR.step(tPupilR, dt);
-  const curLookX = springs.eyeLookX.step(tLookX, dt);
+  let curLid = springs.lidDrop.step(tLid, dt);
+  let curPupilR = springs.pupilR.step(tPupilR, dt);
+  let curLookX = springs.eyeLookX.step(tLookX, dt);
   const curLookY = springs.eyeLookY.step(tLookY, dt);
-  const curEarDroop = springs.earDroop.step(tEarDroop, dt);
+  let curEarDroop = springs.earDroop.step(tEarDroop, dt);
   let curSmile = springs.smile.step(tSmile, dt);
 
   const bwNow = (152 + curSprawl * 10 + curMelt * 22) * curSquashX;
