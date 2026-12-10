@@ -1,0 +1,35 @@
+name: GitHub Issue Studio Bot
+on:
+  issues:
+    types: [opened]
+  issue_comment:
+    types: [created]
+
+permissions:
+  contents: write
+  issues: write
+
+jobs:
+  parse:
+    runs-on: ubuntu-latest
+    outputs:
+      should_produce: ${{ steps.bot.outputs.should_produce }}
+      episode_id: ${{ steps.bot.outputs.episode_id }}
+      topic: ${{ steps.bot.outputs.topic }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.11" }
+      - id: bot
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: python scripts/github_bot.py
+
+  produce:
+    needs: parse
+    if: needs.parse.outputs.should_produce == 'true'
+    uses: ./.github/workflows/produce-episode.yml
+    with:
+      episode_id: ${{ needs.parse.outputs.episode_id }}
+      topic: ${{ needs.parse.outputs.topic }}
+    secrets: inherit
