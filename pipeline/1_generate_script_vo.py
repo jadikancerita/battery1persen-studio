@@ -230,68 +230,37 @@ def generate_script_with_gemini(topic: str, ep_num: str) -> str:
     api_key = os.environ.get("GEMINI_API_KEY", "").strip()
     if not api_key:
         raise RuntimeError("GEMINI_API_KEY belum diatur.")
-
     from google import genai
     from google.genai import types
-
     client = genai.Client(api_key=api_key)
-    models = list(dict.fromkeys([
-        os.environ.get("GEMINI_SCRIPT_MODEL", "gemini-2.5-flash"),
-        "gemini-2.5-flash",
-        "gemini-2.5-flash-lite",
-        "gemini-3-flash-preview",
-    ]))
+    models = ["gemini-2.5-flash", "gemini-2.5-flash-lite"]
     prompt = f"Buat naskah Episode #{ep_num} dengan topik: {topic}"
-    last_errors: list[str] = []
-
+    last_errors = []
     for attempt in range(3):
-        user_msg = prompt
-        if last_errors:
-            user_msg += (
-                "
-
-PERBAIKI KESALAHAN VALIDASI BERIKUT (gunakan HANYA nilai di dalam enum tertutup):
-- "
-                + "
-- ".join(last_errors)
-            )
+        msg = prompt if not last_errors else prompt + "\n\nPERBAIKI:\n- " + "\n- ".join(last_errors)
         resp = None
-        last_api_err = None
-        for idx_m, model_name in enumerate(models):
+        last_err = None
+        for idx, m_name in enumerate(models):
             try:
                 resp = client.models.generate_content(
-                    model=model_name,
-                    contents=user_msg,
-                    config=types.GenerateContentConfig(
-                        system_instruction=GEMINI_SYSTEM_PROMPT,
-                        temperature=0.65,
-                    ),
+                    model=m_name,
+                    contents=msg,
+                    config=types.GenerateContentConfig(system_instruction=GEMINI_SYSTEM_PROMPT, temperature=0.65),
                 )
-                print(f"[OK] Script dibuat dengan model: {model_name}")
                 break
-            except Exception as api_exc:
-                last_api_err = api_exc
-                err_s = str(api_exc)
-                if any(k in err_s for k in ("503", "UNAVAILABLE", "429", "RESOURCE_EXHAUSTED", "404", "NOT_FOUND")):
-                    wait_s = min(15, 4 * (idx_m + 1))
-                    print(f"[WARN] {model_name} sibuk/tidak tersedia ({err_s[:90]}), tunggu {wait_s}s & ganti model...")
-                    time.sleep(wait_s)
+            except Exception as exc:
+                last_err = exc
+                if any(k in str(exc) for k in ("503", "UNAVAILABLE", "429", "RESOURCE_EXHAUSTED", "404", "NOT_FOUND")):
+                    time.sleep(4 * (idx + 1))
                     continue
                 raise
         if resp is None:
-            raise RuntimeError(f"Semua model teks Gemini sedang sibuk (503/429): {last_api_err}")
-
-        candidate = (resp.text or "").strip()
-        candidate = re.sub(r"^```[a-zA-Z]*
-|
-```$", "", candidate).strip()
-        last_errors = validate_script_contract(candidate)
+            raise RuntimeError(f"Semua model Gemini gagal: {last_err}")
+        cand = re.sub(r"^```[a-zA-Z]*\n|\n```$", "", (resp.text or "").strip()).strip()
+        last_errors = validate_script_contract(cand)
         if not last_errors:
-            return candidate
-        print(f"[WARN] Validasi Gemini gagal (percobaan {attempt + 1}/3): {last_errors}")
-
-    raise RuntimeError(f"Gemini gagal memenuhi kontrak enum setelah 2x pengulangan: {last_errors}")
-
+            return cand
+    raise RuntimeError(f"Validasi kontrak gagal: {last_errors}")
 
 def resolve_riko_vo_source(vo_arg: str, outdir: str) -> str:
     if vo_arg and os.path.isfile(vo_arg):
