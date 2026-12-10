@@ -107,7 +107,8 @@ ATURAN GAYA & STRUKTUR:
 
 def normalize_external_script(raw_text: str) -> str:
     out_lines: list[str] = []
-    for raw_line in raw_text.splitlines():
+    expanded = re.sub(r'\s+(?=\[(?:POSE|EMOTION|DELIVERY|PACE|PITCH|INTENSITY|PAUSE|INHALE|EXHALE|CHUCKLE|MURMUR|SIGH|SNEEZE)|")', '\n', raw_text)
+    for raw_line in expanded.splitlines():
         line = raw_line.strip()
         if not line:
             continue
@@ -120,15 +121,16 @@ def normalize_external_script(raw_text: str) -> str:
         ):
             continue
         dir_m = re.match(
-            r"^\[POSE:\s*([a-z0-9_]+)\]\s*\[SHOT:\s*([a-z0-9_]+)\]\s*\[BG:\s*([a-z0-9_]+)\]\s*\[PROP:\s*([a-z0-9_]+)\]$",
+            r"^\[POSE:\s*([a-z0-9_]+)\](?:\s*\[EXPR:\s*([a-z0-9_]+)\])?\s*\[SHOT:\s*([a-z0-9_]+)\]\s*\[BG:\s*([a-z0-9_]+)\]\s*\[PROP:\s*([a-z0-9_]+)\]$",
             line,
             re.IGNORECASE,
         )
         if dir_m:
-            pose, shot, bg, prop = [g.lower() for g in dir_m.groups()]
+            pose, expr, shot, bg, prop = [(g.lower() if g else '') for g in dir_m.groups()]
             pose = POSE_ALIASES.get(pose, pose)
             shot = SHOT_ALIASES.get(shot, shot)
-            out_lines.append(f"[POSE: {pose}] [SHOT: {shot}] [BG: {bg}] [PROP: {prop}]")
+            ex_part = f" [EXPR: {expr}]" if expr else ""
+            out_lines.append(f"[POSE: {pose}]{ex_part} [SHOT: {shot}] [BG: {bg}] [PROP: {prop}]")
             continue
         out_lines.append(line)
     return "\n".join(out_lines)
@@ -168,12 +170,14 @@ def validate_script_contract(script_text: str) -> list[str]:
             continue
 
         dir_m = re.match(
-            r"^\[POSE:\s*([a-z0-9_]+)\]\s*\[SHOT:\s*([a-z0-9_]+)\]\s*\[BG:\s*([a-z0-9_]+)\]\s*\[PROP:\s*([a-z0-9_]+)\]$",
+            r"^\[POSE:\s*([a-z0-9_]+)\](?:\s*\[EXPR:\s*([a-z0-9_]+)\])?\s*\[SHOT:\s*([a-z0-9_]+)\]\s*\[BG:\s*([a-z0-9_]+)\]\s*\[PROP:\s*([a-z0-9_]+)\]$",
             line,
             re.IGNORECASE,
         )
         if dir_m:
-            pose, shot, bg, prop = [g.lower() for g in dir_m.groups()]
+            pose, expr, shot, bg, prop = [(g.lower() if g else '') for g in dir_m.groups()]
+            if expr and expr not in VALID_EXPRS:
+                errors.append(f"Baris {idx}: EXPR tidak valid '{expr}'.")
             if pose not in VALID_POSES:
                 errors.append(f"Baris {idx}: POSE tidak valid '{pose}'.")
             if shot not in VALID_SHOTS:
