@@ -5,17 +5,19 @@ on:
       episode_id: { required: true, type: string }
       topic: { required: false, type: string, default: "" }
       chat_id: { required: false, type: string, default: "" }
+      mode: { required: false, type: string, default: "full" }
   repository_dispatch:
     types: [produce_episode]
   workflow_dispatch:
     inputs:
-      episode_id: { required: true, default: "018" }
+      episode_id: { required: true, default: "020" }
       topic: { required: false, default: "" }
       chat_id: { required: false, default: "" }
+      mode: { required: false, default: "full" }
 
 concurrency:
   group: produce-ep-${{ inputs.episode_id || github.event.client_payload.episode_id || github.event.inputs.episode_id }}
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 permissions:
   contents: write
@@ -27,6 +29,7 @@ jobs:
       RAW_EP: ${{ inputs.episode_id || github.event.client_payload.episode_id || github.event.inputs.episode_id }}
       TOPIC: ${{ inputs.topic || github.event.client_payload.topic || github.event.inputs.topic || '' }}
       CID: ${{ inputs.chat_id || github.event.client_payload.chat_id || github.event.inputs.chat_id || secrets.TELEGRAM_CHAT_ID }}
+      MODE: ${{ inputs.mode || github.event.client_payload.mode || github.event.inputs.mode || 'full' }}
       GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
       TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
       TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
@@ -63,7 +66,7 @@ jobs:
       - name: Notify Started
         run: |
           EP=$(printf "%03d" "$((10#$RAW_EP))")
-          python pipeline/6_telegram_notify.py --status started --episode "$EP" --chat-id "$CID"
+          python pipeline/6_telegram_notify.py --status started --episode "$EP" --chat-id "$CID" --mode "$MODE"
 
       - name: Run Production Pipeline (1 to 5)
         run: |
@@ -86,8 +89,8 @@ jobs:
           run_step "1_generate_script_vo" python pipeline/1_generate_script_vo.py --episode "$EP" --topic "$TOPIC" --script-file "$MD_IN" --vo-file "$VO_IN" --outdir "$OUTDIR"
           run_step "2_subtitle_engine" python pipeline/2_subtitle_engine.py --wav "$OUTDIR/vo.wav" --meta "$OUTDIR/meta.json" --outdir "$OUTDIR"
           run_step "3_validate_sync" python pipeline/3_validate_sync.py --outdir "$OUTDIR"
-          run_step "4_render_frames" node pipeline/4_render_frames.js --html "master-base/index.html" --registry "master-base/assets_library.json" --outdir "$OUTDIR"
-          run_step "5_mux_ffmpeg" bash pipeline/5_mux_ffmpeg.sh "$EP" "$OUTDIR"
+          run_step "4_render_frames" node pipeline/4_render_frames.js --html "master-base/index.html" --registry "master-base/assets_library.json" --outdir "$OUTDIR" --submode "clean_srt" --mode "$MODE"
+          run_step "5_mux_ffmpeg" bash pipeline/5_mux_ffmpeg.sh "$EP" "$OUTDIR" "$MODE"
 
       - name: Save Light Metadata to Branch state
         run: |
@@ -96,24 +99,32 @@ jobs:
           git worktree add /tmp/state-tree origin/state
           mkdir -p "/tmp/state-tree/episodes/ep$EP"
           cp workspace/episodes/ep$EP/*.{md,srt,json} "/tmp/state-tree/episodes/ep$EP/" 2>/dev/null || true
+          STAGE="completed"; [ "$MODE" = "preview" ] && STAGE="preview_ready"
+          printf '{"episode":"%s","stage":"%s","mode":"%s"}\n' "$EP" "$STAGE" "$MODE" > "/tmp/state-tree/episodes/ep$EP/status.json"
           cd /tmp/state-tree
           git config user.name "battery1persen-bot"
           git config user.email "bot@users.noreply.github.com"
           git add .
-          git diff --cached --quiet || (git commit -m "chore(state): archive ep$EP metadata" && git push origin HEAD:state)
+          git diff --cached --quiet || (git commit -m "chore(state): archive ep$EP ($MODE)" && git push origin HEAD:state)
 
-      - name: Upload MP4 to Release & Telegram
-        if: success()
+      - name: Send Preview to Telegram
+        if: success() && env.MODE == 'preview'
+        run: |
+          EP=$(printf "%03d" "$((10#$RAW_EP))")
+          python pipeline/6_telegram_notify.py --status preview --episode "$EP" --outdir "workspace/episodes/ep$EP" --chat-id "$CID" --mode "preview"
+
+      - name: Upload Final MP4 to Release & Telegram
+        if: success() && env.MODE != 'preview'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           EP=$(printf "%03d" "$((10#$RAW_EP))")
-          MP4=$(ls workspace/episodes/ep$EP/*.mp4 | head -n 1)
+          MP4="workspace/episodes/ep$EP/battery1persen_ep$EP.mp4"
           gh release create "ep-$EP" "$MP4" --title "Episode $EP" --notes "Rendered via GitHub Bot" || gh release upload "ep-$EP" "$MP4" --clobber
-          python pipeline/6_telegram_notify.py --status success --episode "$EP" --outdir "workspace/episodes/ep$EP" --chat-id "$CID"
+          python pipeline/6_telegram_notify.py --status success --episode "$EP" --outdir "workspace/episodes/ep$EP" --chat-id "$CID" --mode "full"
 
       - name: Notify Failed
         if: failure()
         run: |
           EP=$(printf "%03d" "$((10#$RAW_EP))")
-          python pipeline/6_telegram_notify.py --status failed --episode "$EP" --outdir "workspace/episodes/ep$EP" --chat-id "$CID"
+          python pipeline/6_telegram_notify.py --status failed --episode "$EP" --outdir "workspace/episodes/ep$EP" --chat-id "$CID" --mode "$MODE"

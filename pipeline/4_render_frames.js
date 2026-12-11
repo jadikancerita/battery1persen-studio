@@ -17,6 +17,8 @@ function parseArgs() {
   const registryPath = path.resolve(args.registry || "master-base/assets_library.json");
   const outDir = path.resolve(args.outdir);
   const subtitleMode = args.submode || "clean_srt";
+  const mode = (args.mode || "full").toLowerCase();
+  const isPreview = mode === "preview";
 
   const meta = JSON.parse(fs.readFileSync(path.join(outDir, "meta.json"), "utf8"));
   const scriptMd = fs.readFileSync(path.join(outDir, "script.md"), "utf8");
@@ -26,12 +28,14 @@ function parseArgs() {
   const assetsRegistry = fs.existsSync(registryPath) ? JSON.parse(fs.readFileSync(registryPath, "utf8")) : null;
 
   const fps = meta.fps || 30;
+  const frameStep = isPreview ? 2 : 1;
+  const outFps = fps / frameStep;
   const voDurationSec = Number(meta.voDurationSec);
   const totalFrames = Math.round(voDurationSec * fps);
   const rawVideoPath = path.join(outDir, "visual_raw.mp4");
 
   const browser = await chromium.launch({ headless: true, args: ["--no-sandbox", "--disable-dev-shm-usage"] });
-  const context = await browser.newContext({ viewport: { width: 540, height: 960 }, deviceScaleFactor: 2 });
+  const context = await browser.newContext({ viewport: { width: 540, height: 960 }, deviceScaleFactor: isPreview ? 1 : 2 });
   const page = await context.newPage();
   await page.addInitScript(() => { window.__MASTERBASE_HEADLESS__ = true; });
   await page.goto("file://" + htmlPath, { waitUntil: "load" });
@@ -60,12 +64,13 @@ function parseArgs() {
   }
 
   const ffmpeg = spawn("ffmpeg", [
-    "-y", "-f", "image2pipe", "-vcodec", "png", "-r", String(fps), "-i", "-",
-    "-c:v", "libx264", "-preset", "fast", "-crf", "16", "-pix_fmt", "yuv420p", rawVideoPath
+    "-y", "-f", "image2pipe", "-vcodec", "png", "-r", String(outFps), "-i", "-",
+    "-c:v", "libx264", "-preset", isPreview ? "ultrafast" : "fast",
+    "-crf", isPreview ? "28" : "16", "-pix_fmt", "yuv420p", rawVideoPath
   ], { stdio: ["pipe", "inherit", "inherit"] });
 
   const stageHandle = await page.$("#stage");
-  for (let frameIdx = 0; frameIdx < totalFrames; frameIdx++) {
+  for (let frameIdx = 0; frameIdx < totalFrames; frameIdx += frameStep) {
     await page.evaluate(({ f, rate }) => window.renderFrameAt(f, rate), { f: frameIdx, rate: fps });
     const pngBuf = await stageHandle.screenshot({ type: "png" });
     if (!ffmpeg.stdin.write(pngBuf)) await new Promise(r => ffmpeg.stdin.once("drain", r));
@@ -74,5 +79,5 @@ function parseArgs() {
   ffmpeg.stdin.end();
   await new Promise((resolve, reject) => ffmpeg.on("close", c => c === 0 ? resolve() : reject(new Error(`FFmpeg exit ${c}`))));
   await browser.close();
-  console.log(`[OK] Render selesai: ${totalFrames} frame -> ${rawVideoPath}`);
+  console.log(`[OK] Render (${mode}) selesai: ${Math.ceil(totalFrames / frameStep)} frame -> ${rawVideoPath}`);
 })();

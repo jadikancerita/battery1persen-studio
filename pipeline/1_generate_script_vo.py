@@ -106,34 +106,116 @@ ATURAN GAYA & STRUKTUR:
 6. Keluarkan naskah mentah saja tanpa blok markdown ```."""
 
 
+BG_ALIASES = {
+    "cream": "warm_cream", "gold": "warm_gold", "night": "lavender_night",
+    "malam": "lavender_night", "mint": "soft_mint", "peach": "peach_afternoon",
+    "sore": "peach_afternoon", "sage": "sage_morning", "pagi": "sage_morning",
+}
+PROP_ALIASES = {
+    "hp": "hp_scroll", "handphone": "hp_scroll", "hujan": "hujan_jendela",
+    "kopi": "kopi_panas", "bantal": "bantal_selimut", "selimut": "bantal_selimut",
+    "jam": "jam_dinding", "komen": "komen_melayang", "charger": "charger_colokan",
+    "kipas": "kipas_angin", "galon": "galon_kosong", "mie": "mie_instan", "laptop": "laptop_kerja",
+}
+CUE_MAP = {
+    "pause": "PAUSE: Short", "beat": "PAUSE: Short", "jeda": "PAUSE: Short",
+    "inhale": "INHALE", "tarik napas": "INHALE", "exhale": "EXHALE",
+    "hela napas": "EXHALE", "chuckle": "CHUCKLE", "tertawa kecil": "CHUCKLE",
+    "murmur": "MURMUR", "sigh": "SIGH", "sneeze": "SNEEZE",
+}
+
 def normalize_external_script(raw_text: str) -> str:
+    cleaned = re.sub(r"^```[a-zA-Z0-9_-]*\s*|\s*```$", "", str(raw_text or "").strip())
+    expanded = re.sub(
+        r'\s+(?=\[(?:POSE|EXPR|SHOT|BG|PROP|EMOTION|DELIVERY|PACE|PITCH|INTENSITY|TONE|STYLE|SPEED|PAUSE|INHALE|EXHALE|CHUCKLE|MURMUR|SIGH|SNEEZE))|(?<=\])\s+(?=")',
+        "\n",
+        cleaned,
+    )
     out_lines: list[str] = []
-    expanded = re.sub(r'\s+(?=\[(?:POSE|EMOTION|DELIVERY|PACE|PITCH|INTENSITY|PAUSE|INHALE|EXHALE|CHUCKLE|MURMUR|SIGH|SNEEZE))|(?<=\])\s+(?=")', '\n', raw_text)
+    cur_seg = "1"
+    seg_bg: dict[str, str] = {}
+    cur_pose, cur_expr, cur_shot, cur_bg, cur_prop = "bungkuk_lelah", "", "medium", "warm_cream", "none"
+    has_pending_dir = False
+
     for raw_line in expanded.splitlines():
-        line = raw_line.strip()
+        line = re.sub(r"^[\-*•]+\s*", "", raw_line.strip())
+        line = re.sub(r"^\*\*(.+?)\*\*$", r"\1", line).strip()
+        if not line or set(line) <= {"-", "=", "_"}:
+            continue
+        title_m = re.match(r"^(?:TITLE|JUDUL)\s*:\s*(.+)$", line, re.IGNORECASE)
+        if title_m:
+            out_lines.insert(0, f"# EPISODE 000 — {title_m.group(1).strip()}")
+            continue
+        if line.startswith("#"):
+            if not re.match(r"^#\s*EPISODE\b", line, re.IGNORECASE):
+                out_lines.insert(0, f"# EPISODE 000 — {line.lstrip('#').strip()}")
+            else:
+                out_lines.append(line)
+            continue
+        if re.match(r"^(?:VOICE(?:\s+CHARACTER)?|STYLE|TONE|TEMPO|PITCH|PACE|DURASI|DURATION|CATATAN|NOTE)\s*:", line, re.IGNORECASE):
+            continue
+        seg_m = re.match(r"^SEGMEN[T]?\s+(\d+)\s*[:—–-]?\s*(.*)$", line, re.IGNORECASE)
+        if seg_m:
+            cur_seg = seg_m.group(1)
+            seg_title = seg_m.group(2).strip() or f"BAGIAN {cur_seg}"
+            out_lines.append(f"SEGMENT {cur_seg} — {seg_title}")
+            has_pending_dir = False
+            continue
+        paren_m = re.match(r"^\(([a-zA-Z\s]+)\)$", line)
+        if paren_m and paren_m.group(1).strip().lower() in CUE_MAP:
+            out_lines.append(f"[{CUE_MAP[paren_m.group(1).strip().lower()]}]")
+            continue
+        if re.match(r"^\[(PAUSE|INHALE|EXHALE|CHUCKLE|MURMUR|SIGH|SNEEZE)(?::[^\]]+)?\]$", line, re.IGNORECASE):
+            out_lines.append(line)
+            continue
+        tags = dict((k.upper(), v.strip().lower()) for k, v in re.findall(r"\[([A-Z]+)\s*:\s*([^\]]+)\]", line, re.IGNORECASE))
+        no_tags = re.sub(r"\[[^\]]+\]", " ", line).strip()
+        if tags:
+            if "POSE" in tags:
+                p_val = POSE_ALIASES.get(tags["POSE"], tags["POSE"])
+                cur_pose = p_val if p_val in VALID_POSES else "bungkuk_lelah"
+            if "EXPR" in tags:
+                cur_expr = tags["EXPR"] if tags["EXPR"] in VALID_EXPRS else ""
+            if "SHOT" in tags:
+                s_val = SHOT_ALIASES.get(tags["SHOT"], tags["SHOT"])
+                cur_shot = s_val if s_val in VALID_SHOTS else "medium"
+            if "BG" in tags:
+                b_val = BG_ALIASES.get(tags["BG"], tags["BG"])
+                cur_bg = b_val if b_val in VALID_BGS else "warm_cream"
+            if "PROP" in tags:
+                pr_val = PROP_ALIASES.get(tags["PROP"], tags["PROP"])
+                cur_prop = pr_val if pr_val in VALID_PROPS else "none"
+            if cur_seg in seg_bg:
+                cur_bg = seg_bg[cur_seg]
+            else:
+                seg_bg[cur_seg] = cur_bg
+            ex_part = f" [EXPR: {cur_expr}]" if cur_expr else ""
+            dir_str = f"[POSE: {cur_pose}]{ex_part} [SHOT: {cur_shot}] [BG: {cur_bg}] [PROP: {cur_prop}]"
+            if has_pending_dir and out_lines and out_lines[-1].startswith("[POSE:"):
+                out_lines[-1] = dir_str
+            else:
+                out_lines.append(dir_str)
+            has_pending_dir = True
+            if not no_tags:
+                continue
+            line = no_tags
+
+        line = re.sub(r"^(?:\*\*)?(?:Riko|Narator|Narrator|VO|Speaker\s*\d*|Host|Karakter)(?:\*\*)?\s*:\s*", "", line, flags=re.IGNORECASE).strip()
+        line = re.sub(r"\[[^\]]+\]", " ", line).strip()
         if not line:
             continue
-        if line.upper().startswith("VOICE CHARACTER:"):
-            continue
-        if re.match(
-            r"^(\[(EMOTION|DELIVERY|PACE|PITCH|INTENSITY):[^\]]+\]\s*)+$",
-            line,
-            re.IGNORECASE,
-        ):
-            continue
-        dir_m = re.match(
-            r"^\[POSE:\s*([a-z0-9_]+)\](?:\s*\[EXPR:\s*([a-z0-9_]+)\])?\s*\[SHOT:\s*([a-z0-9_]+)\]\s*\[BG:\s*([a-z0-9_]+)\]\s*\[PROP:\s*([a-z0-9_]+)\]$",
-            line,
-            re.IGNORECASE,
-        )
-        if dir_m:
-            pose, expr, shot, bg, prop = [(g.lower() if g else '') for g in dir_m.groups()]
-            pose = POSE_ALIASES.get(pose, pose)
-            shot = SHOT_ALIASES.get(shot, shot)
-            ex_part = f" [EXPR: {expr}]" if expr else ""
-            out_lines.append(f"[POSE: {pose}]{ex_part} [SHOT: {shot}] [BG: {bg}] [PROP: {prop}]")
-            continue
+        if not (line.startswith('"') and line.endswith('"')):
+            line = '"' + line.strip('"').strip() + '"'
+        if not has_pending_dir:
+            if cur_seg in seg_bg:
+                cur_bg = seg_bg[cur_seg]
+            else:
+                seg_bg[cur_seg] = cur_bg
+            ex_part = f" [EXPR: {cur_expr}]" if cur_expr else ""
+            out_lines.append(f"[POSE: {cur_pose}]{ex_part} [SHOT: {cur_shot}] [BG: {cur_bg}] [PROP: {cur_prop}]")
         out_lines.append(line)
+        has_pending_dir = False
+
     return "\n".join(out_lines)
 
 
