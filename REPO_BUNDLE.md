@@ -1,8 +1,8 @@
 # REPO_BUNDLE — battery1persen-studio
 
-- **Versi Bundle:** `v2-448600a`
-- **Diperbarui:** `2026-12-11 13:57:46 WIB`
-- **Perubahan:** ci: add version, wib timestamp, raw url, and path filters to bundle
+- **Versi Bundle:** `v3-68a522a`
+- **Diperbarui:** `2026-12-11 14:28:39 WIB`
+- **Perubahan:** feat: add /narasi auto-parser, fast preview approval flow, and episode controls
 - **Raw URL:** https://raw.githubusercontent.com/jadikancerita/battery1persen-studio/state/REPO_BUNDLE.md
 
 ---
@@ -190,17 +190,19 @@ on:
       episode_id: { required: true, type: string }
       topic: { required: false, type: string, default: "" }
       chat_id: { required: false, type: string, default: "" }
+      mode: { required: false, type: string, default: "full" }
   repository_dispatch:
     types: [produce_episode]
   workflow_dispatch:
     inputs:
-      episode_id: { required: true, default: "018" }
+      episode_id: { required: true, default: "020" }
       topic: { required: false, default: "" }
       chat_id: { required: false, default: "" }
+      mode: { required: false, default: "full" }
 
 concurrency:
   group: produce-ep-${{ inputs.episode_id || github.event.client_payload.episode_id || github.event.inputs.episode_id }}
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 permissions:
   contents: write
@@ -212,6 +214,7 @@ jobs:
       RAW_EP: ${{ inputs.episode_id || github.event.client_payload.episode_id || github.event.inputs.episode_id }}
       TOPIC: ${{ inputs.topic || github.event.client_payload.topic || github.event.inputs.topic || '' }}
       CID: ${{ inputs.chat_id || github.event.client_payload.chat_id || github.event.inputs.chat_id || secrets.TELEGRAM_CHAT_ID }}
+      MODE: ${{ inputs.mode || github.event.client_payload.mode || github.event.inputs.mode || 'full' }}
       GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
       TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
       TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
@@ -248,7 +251,7 @@ jobs:
       - name: Notify Started
         run: |
           EP=$(printf "%03d" "$((10#$RAW_EP))")
-          python pipeline/6_telegram_notify.py --status started --episode "$EP" --chat-id "$CID"
+          python pipeline/6_telegram_notify.py --status started --episode "$EP" --chat-id "$CID" --mode "$MODE"
 
       - name: Run Production Pipeline (1 to 5)
         run: |
@@ -271,8 +274,8 @@ jobs:
           run_step "1_generate_script_vo" python pipeline/1_generate_script_vo.py --episode "$EP" --topic "$TOPIC" --script-file "$MD_IN" --vo-file "$VO_IN" --outdir "$OUTDIR"
           run_step "2_subtitle_engine" python pipeline/2_subtitle_engine.py --wav "$OUTDIR/vo.wav" --meta "$OUTDIR/meta.json" --outdir "$OUTDIR"
           run_step "3_validate_sync" python pipeline/3_validate_sync.py --outdir "$OUTDIR"
-          run_step "4_render_frames" node pipeline/4_render_frames.js --html "master-base/index.html" --registry "master-base/assets_library.json" --outdir "$OUTDIR"
-          run_step "5_mux_ffmpeg" bash pipeline/5_mux_ffmpeg.sh "$EP" "$OUTDIR"
+          run_step "4_render_frames" node pipeline/4_render_frames.js --html "master-base/index.html" --registry "master-base/assets_library.json" --outdir "$OUTDIR" --submode "clean_srt" --mode "$MODE"
+          run_step "5_mux_ffmpeg" bash pipeline/5_mux_ffmpeg.sh "$EP" "$OUTDIR" "$MODE"
 
       - name: Save Light Metadata to Branch state
         run: |
@@ -281,27 +284,35 @@ jobs:
           git worktree add /tmp/state-tree origin/state
           mkdir -p "/tmp/state-tree/episodes/ep$EP"
           cp workspace/episodes/ep$EP/*.{md,srt,json} "/tmp/state-tree/episodes/ep$EP/" 2>/dev/null || true
+          STAGE="completed"; [ "$MODE" = "preview" ] && STAGE="preview_ready"
+          printf '{"episode":"%s","stage":"%s","mode":"%s"}\n' "$EP" "$STAGE" "$MODE" > "/tmp/state-tree/episodes/ep$EP/status.json"
           cd /tmp/state-tree
           git config user.name "battery1persen-bot"
           git config user.email "bot@users.noreply.github.com"
           git add .
-          git diff --cached --quiet || (git commit -m "chore(state): archive ep$EP metadata" && git push origin HEAD:state)
+          git diff --cached --quiet || (git commit -m "chore(state): archive ep$EP ($MODE)" && git push origin HEAD:state)
 
-      - name: Upload MP4 to Release & Telegram
-        if: success()
+      - name: Send Preview to Telegram
+        if: success() && env.MODE == 'preview'
+        run: |
+          EP=$(printf "%03d" "$((10#$RAW_EP))")
+          python pipeline/6_telegram_notify.py --status preview --episode "$EP" --outdir "workspace/episodes/ep$EP" --chat-id "$CID" --mode "preview"
+
+      - name: Upload Final MP4 to Release & Telegram
+        if: success() && env.MODE != 'preview'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           EP=$(printf "%03d" "$((10#$RAW_EP))")
-          MP4=$(ls workspace/episodes/ep$EP/*.mp4 | head -n 1)
+          MP4="workspace/episodes/ep$EP/battery1persen_ep$EP.mp4"
           gh release create "ep-$EP" "$MP4" --title "Episode $EP" --notes "Rendered via GitHub Bot" || gh release upload "ep-$EP" "$MP4" --clobber
-          python pipeline/6_telegram_notify.py --status success --episode "$EP" --outdir "workspace/episodes/ep$EP" --chat-id "$CID"
+          python pipeline/6_telegram_notify.py --status success --episode "$EP" --outdir "workspace/episodes/ep$EP" --chat-id "$CID" --mode "full"
 
       - name: Notify Failed
         if: failure()
         run: |
           EP=$(printf "%03d" "$((10#$RAW_EP))")
-          python pipeline/6_telegram_notify.py --status failed --episode "$EP" --outdir "workspace/episodes/ep$EP" --chat-id "$CID"
+          python pipeline/6_telegram_notify.py --status failed --episode "$EP" --outdir "workspace/episodes/ep$EP" --chat-id "$CID" --mode "$MODE"
 
 ```
 
@@ -1589,34 +1600,116 @@ ATURAN GAYA & STRUKTUR:
 6. Keluarkan naskah mentah saja tanpa blok markdown ```."""
 
 
+BG_ALIASES = {
+    "cream": "warm_cream", "gold": "warm_gold", "night": "lavender_night",
+    "malam": "lavender_night", "mint": "soft_mint", "peach": "peach_afternoon",
+    "sore": "peach_afternoon", "sage": "sage_morning", "pagi": "sage_morning",
+}
+PROP_ALIASES = {
+    "hp": "hp_scroll", "handphone": "hp_scroll", "hujan": "hujan_jendela",
+    "kopi": "kopi_panas", "bantal": "bantal_selimut", "selimut": "bantal_selimut",
+    "jam": "jam_dinding", "komen": "komen_melayang", "charger": "charger_colokan",
+    "kipas": "kipas_angin", "galon": "galon_kosong", "mie": "mie_instan", "laptop": "laptop_kerja",
+}
+CUE_MAP = {
+    "pause": "PAUSE: Short", "beat": "PAUSE: Short", "jeda": "PAUSE: Short",
+    "inhale": "INHALE", "tarik napas": "INHALE", "exhale": "EXHALE",
+    "hela napas": "EXHALE", "chuckle": "CHUCKLE", "tertawa kecil": "CHUCKLE",
+    "murmur": "MURMUR", "sigh": "SIGH", "sneeze": "SNEEZE",
+}
+
 def normalize_external_script(raw_text: str) -> str:
+    cleaned = re.sub(r"^```[a-zA-Z0-9_-]*\s*|\s*```$", "", str(raw_text or "").strip())
+    expanded = re.sub(
+        r'\s+(?=\[(?:POSE|EXPR|SHOT|BG|PROP|EMOTION|DELIVERY|PACE|PITCH|INTENSITY|TONE|STYLE|SPEED|PAUSE|INHALE|EXHALE|CHUCKLE|MURMUR|SIGH|SNEEZE))|(?<=\])\s+(?=")',
+        "\n",
+        cleaned,
+    )
     out_lines: list[str] = []
-    expanded = re.sub(r'\s+(?=\[(?:POSE|EMOTION|DELIVERY|PACE|PITCH|INTENSITY|PAUSE|INHALE|EXHALE|CHUCKLE|MURMUR|SIGH|SNEEZE))|(?<=\])\s+(?=")', '\n', raw_text)
+    cur_seg = "1"
+    seg_bg: dict[str, str] = {}
+    cur_pose, cur_expr, cur_shot, cur_bg, cur_prop = "bungkuk_lelah", "", "medium", "warm_cream", "none"
+    has_pending_dir = False
+
     for raw_line in expanded.splitlines():
-        line = raw_line.strip()
+        line = re.sub(r"^[\-*•]+\s*", "", raw_line.strip())
+        line = re.sub(r"^\*\*(.+?)\*\*$", r"\1", line).strip()
+        if not line or set(line) <= {"-", "=", "_"}:
+            continue
+        title_m = re.match(r"^(?:TITLE|JUDUL)\s*:\s*(.+)$", line, re.IGNORECASE)
+        if title_m:
+            out_lines.insert(0, f"# EPISODE 000 — {title_m.group(1).strip()}")
+            continue
+        if line.startswith("#"):
+            if not re.match(r"^#\s*EPISODE\b", line, re.IGNORECASE):
+                out_lines.insert(0, f"# EPISODE 000 — {line.lstrip('#').strip()}")
+            else:
+                out_lines.append(line)
+            continue
+        if re.match(r"^(?:VOICE(?:\s+CHARACTER)?|STYLE|TONE|TEMPO|PITCH|PACE|DURASI|DURATION|CATATAN|NOTE)\s*:", line, re.IGNORECASE):
+            continue
+        seg_m = re.match(r"^SEGMEN[T]?\s+(\d+)\s*[:—–-]?\s*(.*)$", line, re.IGNORECASE)
+        if seg_m:
+            cur_seg = seg_m.group(1)
+            seg_title = seg_m.group(2).strip() or f"BAGIAN {cur_seg}"
+            out_lines.append(f"SEGMENT {cur_seg} — {seg_title}")
+            has_pending_dir = False
+            continue
+        paren_m = re.match(r"^\(([a-zA-Z\s]+)\)$", line)
+        if paren_m and paren_m.group(1).strip().lower() in CUE_MAP:
+            out_lines.append(f"[{CUE_MAP[paren_m.group(1).strip().lower()]}]")
+            continue
+        if re.match(r"^\[(PAUSE|INHALE|EXHALE|CHUCKLE|MURMUR|SIGH|SNEEZE)(?::[^\]]+)?\]$", line, re.IGNORECASE):
+            out_lines.append(line)
+            continue
+        tags = dict((k.upper(), v.strip().lower()) for k, v in re.findall(r"\[([A-Z]+)\s*:\s*([^\]]+)\]", line, re.IGNORECASE))
+        no_tags = re.sub(r"\[[^\]]+\]", " ", line).strip()
+        if tags:
+            if "POSE" in tags:
+                p_val = POSE_ALIASES.get(tags["POSE"], tags["POSE"])
+                cur_pose = p_val if p_val in VALID_POSES else "bungkuk_lelah"
+            if "EXPR" in tags:
+                cur_expr = tags["EXPR"] if tags["EXPR"] in VALID_EXPRS else ""
+            if "SHOT" in tags:
+                s_val = SHOT_ALIASES.get(tags["SHOT"], tags["SHOT"])
+                cur_shot = s_val if s_val in VALID_SHOTS else "medium"
+            if "BG" in tags:
+                b_val = BG_ALIASES.get(tags["BG"], tags["BG"])
+                cur_bg = b_val if b_val in VALID_BGS else "warm_cream"
+            if "PROP" in tags:
+                pr_val = PROP_ALIASES.get(tags["PROP"], tags["PROP"])
+                cur_prop = pr_val if pr_val in VALID_PROPS else "none"
+            if cur_seg in seg_bg:
+                cur_bg = seg_bg[cur_seg]
+            else:
+                seg_bg[cur_seg] = cur_bg
+            ex_part = f" [EXPR: {cur_expr}]" if cur_expr else ""
+            dir_str = f"[POSE: {cur_pose}]{ex_part} [SHOT: {cur_shot}] [BG: {cur_bg}] [PROP: {cur_prop}]"
+            if has_pending_dir and out_lines and out_lines[-1].startswith("[POSE:"):
+                out_lines[-1] = dir_str
+            else:
+                out_lines.append(dir_str)
+            has_pending_dir = True
+            if not no_tags:
+                continue
+            line = no_tags
+
+        line = re.sub(r"^(?:\*\*)?(?:Riko|Narator|Narrator|VO|Speaker\s*\d*|Host|Karakter)(?:\*\*)?\s*:\s*", "", line, flags=re.IGNORECASE).strip()
+        line = re.sub(r"\[[^\]]+\]", " ", line).strip()
         if not line:
             continue
-        if line.upper().startswith("VOICE CHARACTER:"):
-            continue
-        if re.match(
-            r"^(\[(EMOTION|DELIVERY|PACE|PITCH|INTENSITY):[^\]]+\]\s*)+$",
-            line,
-            re.IGNORECASE,
-        ):
-            continue
-        dir_m = re.match(
-            r"^\[POSE:\s*([a-z0-9_]+)\](?:\s*\[EXPR:\s*([a-z0-9_]+)\])?\s*\[SHOT:\s*([a-z0-9_]+)\]\s*\[BG:\s*([a-z0-9_]+)\]\s*\[PROP:\s*([a-z0-9_]+)\]$",
-            line,
-            re.IGNORECASE,
-        )
-        if dir_m:
-            pose, expr, shot, bg, prop = [(g.lower() if g else '') for g in dir_m.groups()]
-            pose = POSE_ALIASES.get(pose, pose)
-            shot = SHOT_ALIASES.get(shot, shot)
-            ex_part = f" [EXPR: {expr}]" if expr else ""
-            out_lines.append(f"[POSE: {pose}]{ex_part} [SHOT: {shot}] [BG: {bg}] [PROP: {prop}]")
-            continue
+        if not (line.startswith('"') and line.endswith('"')):
+            line = '"' + line.strip('"').strip() + '"'
+        if not has_pending_dir:
+            if cur_seg in seg_bg:
+                cur_bg = seg_bg[cur_seg]
+            else:
+                seg_bg[cur_seg] = cur_bg
+            ex_part = f" [EXPR: {cur_expr}]" if cur_expr else ""
+            out_lines.append(f"[POSE: {cur_pose}]{ex_part} [SHOT: {cur_shot}] [BG: {cur_bg}] [PROP: {cur_prop}]")
         out_lines.append(line)
+        has_pending_dir = False
+
     return "\n".join(out_lines)
 
 
@@ -2222,6 +2315,8 @@ function parseArgs() {
   const registryPath = path.resolve(args.registry || "master-base/assets_library.json");
   const outDir = path.resolve(args.outdir);
   const subtitleMode = args.submode || "clean_srt";
+  const mode = (args.mode || "full").toLowerCase();
+  const isPreview = mode === "preview";
 
   const meta = JSON.parse(fs.readFileSync(path.join(outDir, "meta.json"), "utf8"));
   const scriptMd = fs.readFileSync(path.join(outDir, "script.md"), "utf8");
@@ -2231,12 +2326,14 @@ function parseArgs() {
   const assetsRegistry = fs.existsSync(registryPath) ? JSON.parse(fs.readFileSync(registryPath, "utf8")) : null;
 
   const fps = meta.fps || 30;
+  const frameStep = isPreview ? 2 : 1;
+  const outFps = fps / frameStep;
   const voDurationSec = Number(meta.voDurationSec);
   const totalFrames = Math.round(voDurationSec * fps);
   const rawVideoPath = path.join(outDir, "visual_raw.mp4");
 
   const browser = await chromium.launch({ headless: true, args: ["--no-sandbox", "--disable-dev-shm-usage"] });
-  const context = await browser.newContext({ viewport: { width: 540, height: 960 }, deviceScaleFactor: 2 });
+  const context = await browser.newContext({ viewport: { width: 540, height: 960 }, deviceScaleFactor: isPreview ? 1 : 2 });
   const page = await context.newPage();
   await page.addInitScript(() => { window.__MASTERBASE_HEADLESS__ = true; });
   await page.goto("file://" + htmlPath, { waitUntil: "load" });
@@ -2265,12 +2362,13 @@ function parseArgs() {
   }
 
   const ffmpeg = spawn("ffmpeg", [
-    "-y", "-f", "image2pipe", "-vcodec", "png", "-r", String(fps), "-i", "-",
-    "-c:v", "libx264", "-preset", "fast", "-crf", "16", "-pix_fmt", "yuv420p", rawVideoPath
+    "-y", "-f", "image2pipe", "-vcodec", "png", "-r", String(outFps), "-i", "-",
+    "-c:v", "libx264", "-preset", isPreview ? "ultrafast" : "fast",
+    "-crf", isPreview ? "28" : "16", "-pix_fmt", "yuv420p", rawVideoPath
   ], { stdio: ["pipe", "inherit", "inherit"] });
 
   const stageHandle = await page.$("#stage");
-  for (let frameIdx = 0; frameIdx < totalFrames; frameIdx++) {
+  for (let frameIdx = 0; frameIdx < totalFrames; frameIdx += frameStep) {
     await page.evaluate(({ f, rate }) => window.renderFrameAt(f, rate), { f: frameIdx, rate: fps });
     const pngBuf = await stageHandle.screenshot({ type: "png" });
     if (!ffmpeg.stdin.write(pngBuf)) await new Promise(r => ffmpeg.stdin.once("drain", r));
@@ -2279,7 +2377,7 @@ function parseArgs() {
   ffmpeg.stdin.end();
   await new Promise((resolve, reject) => ffmpeg.on("close", c => c === 0 ? resolve() : reject(new Error(`FFmpeg exit ${c}`))));
   await browser.close();
-  console.log(`[OK] Render selesai: ${totalFrames} frame -> ${rawVideoPath}`);
+  console.log(`[OK] Render (${mode}) selesai: ${Math.ceil(totalFrames / frameStep)} frame -> ${rawVideoPath}`);
 })();
 
 ```
@@ -2412,15 +2510,25 @@ set -euo pipefail
 
 EP="$1"
 OUTDIR="$2"
+MODE="${3:-full}"
 RAW_MP4="$OUTDIR/visual_raw.mp4"
 VO_WAV="$OUTDIR/vo.wav"
 BED_WAV="$OUTDIR/bgm_sfx_bed.wav"
-OUT_MP4="$OUTDIR/battery1persen_ep${EP}.mp4"
-OUT_WEBM="$OUTDIR/battery1persen_ep${EP}.webm"
 
 [ -f "$RAW_MP4" ] || { echo "[FATAL] File visual tidak ditemukan: $RAW_MP4" >&2; exit 1; }
 [ -f "$VO_WAV" ] || { echo "[FATAL] File audio VO tidak ditemukan: $VO_WAV" >&2; exit 1; }
 
+if [ "$MODE" = "preview" ]; then
+  OUT_MP4="$OUTDIR/preview_ep${EP}.mp4"
+  ffmpeg -y -i "$RAW_MP4" -i "$VO_WAV" \
+    -map 0:v:0 -map 1:a:0 -c:v copy \
+    -c:a aac -b:a 96k -movflags +faststart -shortest "$OUT_MP4"
+  rm -rf "$OUTDIR/frames" "$RAW_MP4"
+  echo "[OK] Preview muxing selesai -> $OUT_MP4"
+  exit 0
+fi
+
+OUT_MP4="$OUTDIR/battery1persen_ep${EP}.mp4"
 if [ "${ENABLE_BGM_SFX:-1}" = "1" ] && [ -f "pipeline/5_5_audio_designer.py" ]; then
   python pipeline/5_5_audio_designer.py --outdir "$OUTDIR" || true
 fi
@@ -2434,11 +2542,6 @@ else
   ffmpeg -y -i "$RAW_MP4" -i "$VO_WAV" \
     -map 0:v:0 -map 1:a:0 -c:v copy \
     -c:a aac -b:a 192k -movflags +faststart -shortest "$OUT_MP4"
-fi
-
-if [ "${ENABLE_WEBM:-0}" = "1" ]; then
-  ffmpeg -y -i "$RAW_MP4" -i "$VO_WAV" \
-    -map 0:v:0 -map 1:a:0 -c:v libvpx-vp9 -crf 30 -b:v 0 -c:a libopus -b:a 128k -shortest "$OUT_WEBM"
 fi
 
 rm -rf "$OUTDIR/frames" "$RAW_MP4" "$BED_WAV"
@@ -2470,7 +2573,12 @@ def tg_post_json(token: str, method: str, payload: dict) -> None:
 
 
 def tg_send_file(
-    token: str, chat_id: str, field: str, file_path: str, caption: str = ""
+    token: str,
+    chat_id: str,
+    field: str,
+    file_path: str,
+    caption: str = "",
+    reply_markup: dict | None = None,
 ) -> None:
   boundary = f"----Boundary{uuid.uuid4().hex}"
   filename = os.path.basename(file_path)
@@ -2488,7 +2596,14 @@ def tg_send_file(
     parts.append(
         (
             f"--{boundary}\r\nContent-Disposition: form-data;"
-            f' name="caption"\r\n\r\n{caption}\r\n'
+            f' name="caption"\r\n\r\n{caption[:1020]}\r\n'
+        ).encode("utf-8")
+    )
+  if reply_markup:
+    parts.append(
+        (
+            f"--{boundary}\r\nContent-Disposition: form-data;"
+            f' name="reply_markup"\r\n\r\n{json.dumps(reply_markup)}\r\n'
         ).encode("utf-8")
     )
   parts.append(
@@ -2511,82 +2626,108 @@ def tg_send_file(
     resp.read()
 
 
+def build_preview_summary(outdir: str, ep: str) -> str:
+  title, dur, words_preview = "", 0.0, ""
+  meta_p = os.path.join(outdir, "meta.json")
+  words_p = os.path.join(outdir, "words.json")
+  if os.path.isfile(meta_p):
+    m = json.load(open(meta_p, encoding="utf-8"))
+    title = m.get("episodeTitle", "")
+    dur = float(m.get("voDurationSec", 0))
+  if os.path.isfile(words_p):
+    ws = json.load(open(words_p, encoding="utf-8"))
+    words_preview = " ".join(w.get("word", "") for w in ws)[:420]
+  return (
+      f"👀 Preview Ep. #{ep}"
+      + (f" — {title}" if title else "")
+      + f"\n⏱ Durasi: {dur}s | Subtitle: clean_srt\n"
+      + (f"🗣️ Transkrip VO: \"{words_preview}\"\n\n" if words_preview else "\n")
+      + "Pilih tindakan di bawah:"
+  )
+
+
 def main() -> None:
   ap = argparse.ArgumentParser()
   ap.add_argument("--status", required=True)
   ap.add_argument("--episode", required=True)
   ap.add_argument("--outdir", default="")
   ap.add_argument("--chat-id", default="")
+  ap.add_argument("--mode", default="full")
   args = ap.parse_args()
 
   token = (
       os.environ.get("TELEGRAM_BOT_TOKEN") or os.environ.get("TG_TOKEN") or ""
   ).strip()
-  chat_id = (
-      args.chat_id or os.environ.get("TELEGRAM_CHAT_ID") or ""
-  ).strip()
+  chat_id = (args.chat_id or os.environ.get("TELEGRAM_CHAT_ID") or "").strip()
   if not token or not chat_id:
-    print(
-        "[WARN] TELEGRAM_BOT_TOKEN atau TELEGRAM_CHAT_ID kosong, notifikasi"
-        " dilewati."
-    )
     return
 
   ep = str(args.episode).zfill(3)
+  main_menu = {
+      "inline_keyboard": [[
+          {"text": "📋 Cek Episode", "callback_data": "cek_episode"},
+          {"text": "📊 Status Actions", "callback_data": "status"},
+      ]]
+  }
   try:
     if args.status == "started":
+      label = "Preview cepat" if args.mode == "preview" else "Render FULL"
       tg_post_json(
           token,
           "sendMessage",
-          {
-              "chat_id": chat_id,
-              "text": f"⏳ Produksi Ep. #{ep} dimulai di GitHub Actions...",
-          },
+          {"chat_id": chat_id, "text": f"⏳ {label} Ep. #{ep} dimulai..."},
       )
-    elif args.status == "success":
-      mp4_candidates = (
-          sorted(glob.glob(os.path.join(args.outdir, "*.mp4")))
-          if args.outdir
-          else []
-      )
-      if mp4_candidates:
+    elif args.status == "preview":
+      prev_mp4 = os.path.join(args.outdir, f"preview_ep{ep}.mp4")
+      if not os.path.isfile(prev_mp4):
+        cands = sorted(glob.glob(os.path.join(args.outdir, "*.mp4")))
+        prev_mp4 = cands[0] if cands else ""
+      kb = {
+          "inline_keyboard": [
+              [{"text": "✅ Setuju · Render Full", "callback_data": f"approve:{ep}"}],
+              [
+                  {"text": "✏️ Revisi", "callback_data": f"revise:{ep}"},
+                  {"text": "❌ Tolak · Stop", "callback_data": f"reject:{ep}"},
+              ],
+          ]
+      }
+      if prev_mp4:
         tg_send_file(
             token,
             chat_id,
             "video",
-            mp4_candidates[0],
-            f"✅ Ep. #{ep} selesai dirender (Master Base v6).",
+            prev_mp4,
+            build_preview_summary(args.outdir, ep),
+            kb,
         )
-      else:
-        tg_post_json(
+    elif args.status == "success":
+      full_mp4 = os.path.join(args.outdir, f"battery1persen_ep{ep}.mp4")
+      if not os.path.isfile(full_mp4):
+        cands = sorted(glob.glob(os.path.join(args.outdir, "*.mp4")))
+        full_mp4 = cands[0] if cands else ""
+      if full_mp4:
+        tg_send_file(
             token,
-            "sendMessage",
-            {
-                "chat_id": chat_id,
-                "text": (
-                    f"✅ Produksi Ep. #{ep} selesai, tetapi file MP4 tidak"
-                    " ditemukan."
-                ),
-            },
+            chat_id,
+            "video",
+            full_mp4,
+            f"✅ Ep. #{ep} FINAL selesai (1080x1920 30fps · clean_srt).",
+            main_menu,
         )
     elif args.status == "failed":
       err_detail = "Pipeline berhenti di salah satu tahap (cek log Actions)."
-      err_file = (
-          os.path.join(args.outdir, "validation_error.txt")
-          if args.outdir
-          else ""
-      )
+      err_file = os.path.join(args.outdir, "validation_error.txt") if args.outdir else ""
       if err_file and os.path.isfile(err_file):
-        with open(err_file, encoding="utf-8", errors="replace") as f:
-          txt = f.read().strip()
-          if txt:
-            err_detail = txt[:3500]
+        txt = open(err_file, encoding="utf-8", errors="replace").read().strip()
+        if txt:
+          err_detail = txt[:3500]
       tg_post_json(
           token,
           "sendMessage",
           {
               "chat_id": chat_id,
               "text": f"❌ Gagal Ep. #{ep}: {err_detail}",
+              "reply_markup": main_menu,
           },
       )
   except Exception as exc:
@@ -2910,7 +3051,6 @@ const MAX_DIFF_PERCENT = 0.5;
 ## worker.js
 
 ```
-// Pintu depan Telegram -> GitHub. Bot issue (scripts/github_bot.py) tetap dipakai.
 export default {
   async fetch(req, env, ctx) {
     if (req.method !== "POST") return new Response("OK");
@@ -2918,22 +3058,26 @@ export default {
       return new Response("Forbidden", { status: 403 });
     }
     const update = await req.json();
-    // Balas Telegram segera supaya pesan tidak dikirim ulang (issue tidak dobel)
     ctx.waitUntil(handle(update, env));
     return new Response("OK");
   },
 };
 
-const MENU = { inline_keyboard: [[
-  { text: "📊 Status", callback_data: "status" },
-  { text: "❓ Bantuan", callback_data: "help" },
-]] };
+const MENU = {
+  inline_keyboard: [[
+    { text: "📋 Cek Episode", callback_data: "cek_episode" },
+    { text: "📊 Status Actions", callback_data: "status" },
+  ]],
+};
 
-const HELP = `Perintah:
-/status
-/produksi 018 | topik: kipas angin
-/naskah 018 (baris berikutnya isi naskah, atau kirim file .md dengan caption ini)
-/vo 018 (caption pada audio)`;
+const toB64 = (buf) => {
+  const bytes = new Uint8Array(buf);
+  let bin = "";
+  for (let i = 0; i < bytes.length; i += 0x8000) {
+    bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+  }
+  return btoa(bin);
+};
 
 async function handle(update, env) {
   const cb = update.callback_query;
@@ -2949,7 +3093,7 @@ async function handle(update, env) {
     });
     return r.json();
   };
-  const say = (text) => tg("sendMessage", { chat_id: chat, text, reply_markup: MENU });
+  const say = (text, reply_markup = MENU) => tg("sendMessage", { chat_id: chat, text, reply_markup });
 
   if (cb) await tg("answerCallbackQuery", { callback_query_id: cb.id });
 
@@ -2972,6 +3116,55 @@ async function handle(update, env) {
     return r.status === 204 || r.status === 404 ? null : r.json();
   };
 
+  const putStateText = async (path, text, message) => {
+    const old = await gh(`${path}?ref=state`);
+    const bytes = new TextEncoder().encode(text);
+    await gh(path, "PUT", { message, content: toB64(bytes), branch: "state", sha: old?.sha });
+  };
+
+  const putStateBin = async (path, arrayBuf, message) => {
+    const old = await gh(`${path}?ref=state`);
+    await gh(path, "PUT", { message, content: toB64(arrayBuf), branch: "state", sha: old?.sha });
+  };
+
+  const getStateJson = async (path) => {
+    const res = await gh(`${path}?ref=state`);
+    if (!res?.content) return null;
+    return JSON.parse(atob(res.content.replace(/\n/g, "")));
+  };
+
+  const getEpisodeNums = async () => {
+    const items = await gh("/contents/episodes?ref=state");
+    const nums = (Array.isArray(items) ? items : [])
+      .map((x) => x.name.match(/^ep(\d+)$/)?.[1])
+      .filter(Boolean)
+      .map((n) => parseInt(n, 10))
+      .sort((a, b) => a - b);
+    const latest = nums.length ? nums[nums.length - 1] : 0;
+    return {
+      nums,
+      latestEp: String(latest).padStart(3, "0"),
+      nextEp: String(latest + 1).padStart(3, "0"),
+    };
+  };
+
+  const triggerRender = async (ep, mode, topic = "") => {
+    await putStateText(
+      `/contents/episodes/ep${ep}/status.json`,
+      JSON.stringify({ episode: ep, stage: mode === "preview" ? "rendering_preview" : "rendering_full", mode }),
+      `state(ep${ep}): stage ${mode}`
+    );
+    await putStateText(
+      "/contents/episodes/_active.json",
+      JSON.stringify({ ep, stage: mode === "preview" ? "rendering_preview" : "rendering_full" }),
+      `state: active ep${ep}`
+    );
+    await gh("/dispatches", "POST", {
+      event_type: "produce_episode",
+      client_payload: { episode_id: ep, mode, topic, chat_id: chat },
+    });
+  };
+
   const download = async (fileId) => {
     const info = await tg("getFile", { file_id: fileId });
     if (!info.ok) throw new Error("File gagal diambil (maksimal 20 MB)");
@@ -2980,9 +3173,11 @@ async function handle(update, env) {
   };
 
   try {
-    const text = cb ? `/${cb.data}` : (msg.text || msg.caption || "").trim();
+    const rawText = cb ? cb.data : (msg.text || msg.caption || "").trim();
+    const audio = !cb ? (msg.voice || msg.audio || (msg.document && !/\.md$|\.txt$/i.test(msg.document.file_name || "") ? msg.document : null)) : null;
+    const docScript = !cb && msg.document && /\.md$|\.txt$/i.test(msg.document.file_name || "") ? msg.document : null;
 
-    if (/^\/status\b/i.test(text)) {
+    if (rawText === "status" || /^\/status\b/i.test(rawText)) {
       const d = await gh("/actions/runs?per_page=5");
       const lines = (d?.workflow_runs || []).map(
         (r) => `${r.conclusion === "success" ? "✅" : r.conclusion === "failure" ? "❌" : "⏳"} ${r.name} #${r.run_number}: ${r.conclusion || r.status}`
@@ -2990,44 +3185,158 @@ async function handle(update, env) {
       return say(lines.join("\n") || "Belum ada run.");
     }
 
-    const m = text.match(/^\/(produksi|naskah|vo)(?:@\w+)?\s+(\d+)/i);
-    if (!m) return say(HELP);
-    const cmd = m[1].toLowerCase();
-    const ep = m[2].padStart(3, "0");
-
-    if (cmd === "vo") {
-      const audio = msg.voice || msg.audio || msg.document;
-      if (!audio) return say("Lampirkan audio dengan caption /vo " + ep);
-      const bytes = new Uint8Array(await download(audio.file_id));
-      let bin = "";
-      for (let i = 0; i < bytes.length; i += 0x8000) {
-        bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+    if (rawText === "cek_episode" || /^\/(episode|cek)\b/i.test(rawText)) {
+      const { nums, latestEp, nextEp } = await getEpisodeNums();
+      const recent = nums.slice(-5).reverse();
+      const rows = [];
+      for (const n of recent) {
+        const ep = String(n).padStart(3, "0");
+        const st = await getStateJson(`/contents/episodes/ep${ep}/status.json`);
+        const stage = st?.stage || "archived";
+        const icon = stage === "completed" ? "✅" : stage === "preview_ready" ? "👀" : stage === "cancelled" ? "🛑" : "⏳";
+        rows.push(`${icon} Ep. #${ep} — ${stage}`);
       }
-      const path = `/contents/episodes/ep${ep}/input_vo.bin`;
-      const old = await gh(`${path}?ref=state`);
-      await gh(path, "PUT", {
-        message: `state(ep${ep}): vo via telegram`,
-        content: btoa(bin),
-        branch: "state",
-        sha: old?.sha,
-      });
-      await gh("/dispatches", "POST", {
-        event_type: "produce_episode",
-        client_payload: { episode_id: ep, chat_id: chat },
-      });
-      return say(`🎙️ Audio Ep. #${ep} tersimpan, render dimulai.`);
+      const kb = {
+        inline_keyboard: [
+          latestEp !== "000" ? [
+            { text: `👀 Preview Ep. #${latestEp}`, callback_data: `repreview:${latestEp}` },
+            { text: `🚀 Full Ep. #${latestEp}`, callback_data: `approve:${latestEp}` },
+          ] : [],
+          [
+            { text: "📋 Cek Episode", callback_data: "cek_episode" },
+            { text: "📊 Status Actions", callback_data: "status" },
+          ],
+        ].filter((r) => r.length),
+      };
+      return say(`📂 Daftar Episode Terakhir:\n${rows.join("\n") || "Belum ada episode."}\n\n➕ Episode baru berikutnya: #${nextEp}\nKirim /narasi + skrip + lampiran vo.wav`, kb);
     }
 
-    let body = text.replace(/^\/(\w+)@\w+/, "/$1");
-    if (cmd === "naskah" && msg.document) {
-      const script = new TextDecoder().decode(await download(msg.document.file_id));
-      body = `/naskah ${ep}\n${script}`;
+    const cbApprove = rawText.match(/^approve:(\d+)$/);
+    if (cbApprove) {
+      const ep = cbApprove[1].padStart(3, "0");
+      await triggerRender(ep, "full");
+      return say(`🚀 Ep. #${ep} disetujui! Memulai render FULL (1080x1920 30fps + BGM/SFX)...`);
     }
-    if (cmd === "naskah" && !body.includes("\n")) {
-      return say("Isi naskah di baris berikutnya, atau kirim file .md.");
+
+    const cbRepreview = rawText.match(/^repreview:(\d+)$/);
+    if (cbRepreview) {
+      const ep = cbRepreview[1].padStart(3, "0");
+      await triggerRender(ep, "preview");
+      return say(`🔄 Menjalankan ulang preview cepat Ep. #${ep}...`);
     }
-    const issue = await gh("/issues", "POST", { title: `${cmd} ep${ep}`, body });
-    return say(`🚀 Ep. #${ep} diteruskan ke GitHub: ${issue.html_url}`);
+
+    const cbRevise = rawText.match(/^revise:(\d+)$/);
+    if (cbRevise) {
+      const ep = cbRevise[1].padStart(3, "0");
+      return say(`✏️ Pilih bagian yang ingin direvisi pada Ep. #${ep}:`, {
+        inline_keyboard: [
+          [
+            { text: "📝 Revisi Naskah", callback_data: `rev_script:${ep}` },
+            { text: "🎨 Revisi Visual", callback_data: `rev_visual:${ep}` },
+          ],
+          [
+            { text: "🎙️ Revisi Audio", callback_data: `rev_audio:${ep}` },
+            { text: "🔄 Render Ulang Preview", callback_data: `repreview:${ep}` },
+          ],
+        ],
+      });
+    }
+
+    const cbRevMode = rawText.match(/^rev_(script|visual|audio):(\d+)$/);
+    if (cbRevMode) {
+      const kind = cbRevMode[1];
+      const ep = cbRevMode[2].padStart(3, "0");
+      const stage = `revising_${kind}`;
+      await putStateText(`/contents/episodes/ep${ep}/status.json`, JSON.stringify({ episode: ep, stage }), `state(ep${ep}): ${stage}`);
+      await putStateText("/contents/episodes/_active.json", JSON.stringify({ ep, stage }), `state: active ${stage}`);
+      if (kind === "audio") {
+        return say(`🎙️ Kirim file vo.wav baru untuk Ep. #${ep} sekarang (naskah lama tetap dipakai).`);
+      }
+      if (kind === "visual") {
+        return say(`🎨 Kirim skrip dengan tag [POSE] [SHOT] [BG] [PROP] yang sudah diperbaiki untuk Ep. #${ep} (audio VO lama tetap dipakai).`);
+      }
+      return say(`📝 Kirim teks narasi/skrip revisi untuk Ep. #${ep} sekarang (audio VO lama tetap dipakai).`);
+    }
+
+    const cbReject = rawText.match(/^reject:(\d+)$/);
+    if (cbReject) {
+      const ep = cbReject[1].padStart(3, "0");
+      const runsData = await gh("/actions/runs?per_page=5");
+      for (const r of runsData?.workflow_runs || []) {
+        if (r.name === "Produce battery1persen Episode" && (r.status === "in_progress" || r.status === "queued")) {
+          await gh(`/actions/runs/${r.id}/cancel`, "POST");
+        }
+      }
+      await putStateText(`/contents/episodes/ep${ep}/status.json`, JSON.stringify({ episode: ep, stage: "cancelled" }), `state(ep${ep}): cancelled`);
+      await putStateText("/contents/episodes/_active.json", JSON.stringify({ ep, stage: "cancelled" }), `state: active cancelled`);
+      return say(`🛑 Ep. #${ep} ditolak & dihentikan. Proses render aktif telah dibatalkan.`);
+    }
+
+    const narasiM = rawText.match(/^\/narasi(?:@\w+)?(?:\s+(\d+))?(?:[^\S\r\n]*\r?\n([\s\S]+))?$/i);
+    if (narasiM) {
+      const { nextEp } = await getEpisodeNums();
+      const ep = narasiM[1] ? narasiM[1].padStart(3, "0") : nextEp;
+      let scriptBody = (narasiM[2] || "").trim();
+      if (docScript) scriptBody = new TextDecoder().decode(await download(docScript.file_id)).trim();
+
+      if (scriptBody) {
+        await putStateText(`/contents/episodes/ep${ep}/input_script.md`, scriptBody + "\n", `state(ep${ep}): narasi script`);
+      }
+      if (audio) {
+        await putStateBin(`/contents/episodes/ep${ep}/input_vo.bin`, await download(audio.file_id), `state(ep${ep}): narasi vo`);
+        await triggerRender(ep, "preview");
+        return say(`🎬 Naskah & VO Ep. #${ep} diterima! Menjalankan preview render rendah...`);
+      }
+      if (scriptBody) {
+        await putStateText(`/contents/episodes/ep${ep}/status.json`, JSON.stringify({ episode: ep, stage: "waiting_vo" }), `state(ep${ep}): waiting_vo`);
+        await putStateText("/contents/episodes/_active.json", JSON.stringify({ ep, stage: "waiting_vo" }), `state: active waiting_vo`);
+        return say(`📝 Naskah Ep. #${ep} tersimpan! Sekarang kirim lampiran vo.wav untuk memulai preview render rendah.`);
+      }
+      return say(`Format:\n/narasi\n<isi skrip lengkap>\n+ lampiran vo.wav (bisa dalam 1 pesan atau kirim skrip dulu lalu vo.wav).`);
+    }
+
+    const active = await getStateJson("/contents/episodes/_active.json");
+    if (active?.ep && audio && ["waiting_vo", "revising_audio"].includes(active.stage) && !/^\/(vo|produksi|naskah)\b/i.test(rawText)) {
+      const ep = active.ep;
+      await putStateBin(`/contents/episodes/ep${ep}/input_vo.bin`, await download(audio.file_id), `state(ep${ep}): vo attached`);
+      await triggerRender(ep, "preview");
+      return say(`🎙️ Audio VO untuk Ep. #${ep} diterima! Menjalankan preview render rendah...`);
+    }
+
+    if (active?.ep && !audio && ["revising_script", "revising_visual"].includes(active.stage) && !rawText.startsWith("/")) {
+      const ep = active.ep;
+      const scriptBody = docScript ? new TextDecoder().decode(await download(docScript.file_id)).trim() : rawText;
+      if (scriptBody) {
+        await putStateText(`/contents/episodes/ep${ep}/input_script.md`, scriptBody + "\n", `state(ep${ep}): ${active.stage}`);
+        await triggerRender(ep, "preview");
+        return say(`✏️ Revisi Ep. #${ep} disimpan! Menjalankan ulang preview render rendah...`);
+      }
+    }
+
+    const m = rawText.match(/^\/(produksi|naskah|vo)(?:@\w+)?\s+(\d+)(?:[^\S\r\n]*\|[^\S\r\n]*topik:\s*([^\r\n]+))?(?:[^\S\r\n]*\r?\n([\s\S]+))?$/i);
+    if (m) {
+      const cmd = m[1].toLowerCase();
+      const ep = m[2].padStart(3, "0");
+      if (cmd === "vo") {
+        if (!audio) return say(`Lampirkan audio dengan caption /vo ${ep}`);
+        await putStateBin(`/contents/episodes/ep${ep}/input_vo.bin`, await download(audio.file_id), `state(ep${ep}): vo via telegram`);
+        await triggerRender(ep, "preview");
+        return say(`🎙️ Audio Ep. #${ep} tersimpan, preview cepat dimulai.`);
+      }
+      if (cmd === "naskah") {
+        const script = docScript ? new TextDecoder().decode(await download(docScript.file_id)).trim() : (m[4] || "").trim();
+        if (!script) return say(`Isi naskah di baris berikutnya atau lampirkan file .md.`);
+        await putStateText(`/contents/episodes/ep${ep}/input_script.md`, script + "\n", `state(ep${ep}): script via telegram`);
+        await triggerRender(ep, "preview");
+        return say(`📝 Naskah Ep. #${ep} tersimpan, preview cepat dimulai.`);
+      }
+      const topic = (m[3] || "").trim();
+      await triggerRender(ep, "full", topic);
+      return say(`🚀 Render FULL Ep. #${ep} dimulai.`);
+    }
+
+    const { nextEp } = await getEpisodeNums();
+    return say(`Perintah Utama:\n/narasi (otomatis Ep. #${nextEp})\n<tempel skrip Google VO Generator>\n+ lampiran vo.wav\n\n(Bisa dikirim sekaligus dalam 1 pesan, atau kirim skrip dulu lalu kirim vo.wav di pesan berikutnya.)`);
   } catch (e) {
     return say(`❌ ${e.message}`);
   }
