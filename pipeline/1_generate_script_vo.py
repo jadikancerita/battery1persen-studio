@@ -51,6 +51,7 @@ VALID_BGS = {
     "lavender_night",
     "soft_mint",
     "peach_afternoon",
+    "parkiran_sore",
     "sage_morning",
 }
 
@@ -63,6 +64,9 @@ VALID_PROPS = {
     "bantal_selimut",
     "jam_dinding",
     "komen_melayang",
+    "parkiran_helm",
+    "parkiran_salah_alamat",
+    "parkiran_lambaian",
     "charger_colokan",
     "kipas_angin",
     "galon_kosong",

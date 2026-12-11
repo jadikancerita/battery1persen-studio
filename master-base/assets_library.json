@@ -675,7 +675,10 @@
     "kipas_angin": [],
     "galon_kosong": [],
     "mie_instan": [],
-    "laptop_kerja": []
+    "laptop_kerja": [],
+    "parkiran_lambaian": [],
+    "parkiran_salah_alamat": [],
+    "parkiran_helm": []
   },
   "exprs": {
     "neutral": {},
@@ -751,5 +754,12 @@
       "smile": 0.2,
       "browMode": "sleepy"
     }
+  },
+  "bgPalettes": {
+    "parkiran_sore": [
+      236,
+      206,
+      174
+    ]
   }
 }

@@ -138,7 +138,7 @@
     MB.drawLimbs(ctx, bx, bw, bh, sit, sprawl, p.armPose || "droop", p.legPose || "stand", ph);
     ctx.restore();
 
-    MB.drawProps(ctx, REGISTRY, refCue.prop || "none", { stage: { x: 0, y: 0 }, ground: { x: cx, y: groundY }, body: { x: cx, y: cy }, head: { x: cx, y: headY } });
+    MB.drawProps(ctx, REGISTRY, refCue.prop || "none", { stage: { x: 0, y: 0 }, ground: { x: cx, y: groundY }, body: { x: cx, y: cy }, head: { x: cx, y: headY }, time: tAudio, frame: frameIdx });
     ctx.restore();
 
     MB.drawSubtitle(ctx, activeCue, state.words, tAudio, state.subtitleMode);
