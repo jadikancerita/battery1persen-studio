@@ -1,5 +1,12 @@
 # REPO_BUNDLE — battery1persen-studio
 
+- **Versi Bundle:** `v2-448600a`
+- **Diperbarui:** `2026-12-11 13:57:46 WIB`
+- **Perubahan:** ci: add version, wib timestamp, raw url, and path filters to bundle
+- **Raw URL:** https://raw.githubusercontent.com/jadikancerita/battery1persen-studio/state/REPO_BUNDLE.md
+
+---
+
 ## .github/workflows/bundle-repo.yml
 
 ```
@@ -7,6 +14,13 @@ name: Auto Bundle Repo
 on:
   push:
     branches: [main]
+    paths:
+      - 'master-base/**'
+      - 'pipeline/**'
+      - 'scripts/**'
+      - 'worker.js'
+      - 'wrangler.toml'
+      - '.github/workflows/**'
   workflow_dispatch:
 
 permissions:
@@ -14,29 +28,45 @@ permissions:
 
 jobs:
   bundle:
+    if: "!contains(github.event.head_commit.message, '[skip bundle]')"
     runs-on: ubuntu-latest
     env:
       TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
       TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+      COMMIT_MSG: ${{ github.event.head_commit.message }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
       - name: Generate REPO_BUNDLE.md
+        id: gen
         run: |
           python - << 'PY'
-          import pathlib
+          import os, pathlib
+          from datetime import datetime, timezone, timedelta
+
           root, out = pathlib.Path("."), pathlib.Path("REPO_BUNDLE.md")
           skip_dirs = {".git", "node_modules", "__pycache__", "workspace"}
           skip_ext = (".ttf", ".woff", ".woff2", ".png", ".jpg", ".jpeg", ".webp", ".gif", ".wav", ".mp3", ".mp4", ".zip")
           fence = "`" * 3
+
+          repo = os.environ.get("GITHUB_REPOSITORY", "jadikancerita/battery1persen-studio")
+          version = f"v{os.environ.get('GITHUB_RUN_NUMBER', '0')}-{os.environ.get('GITHUB_SHA', 'local')[:7]}"
+          wib_now = datetime.now(timezone(timedelta(hours=7))).strftime("%Y-%m-%d %H:%M:%S WIB")
+          commit_msg = (os.environ.get("COMMIT_MSG") or "manual dispatch").splitlines()[0][:120]
+          raw_url = f"https://raw.githubusercontent.com/{repo}/state/REPO_BUNDLE.md"
+
           files = [p for p in sorted(root.rglob("*")) if p.is_file() and not any(d in skip_dirs for d in p.parts) and p.name not in {"REPO_BUNDLE.md", "package-lock.json"} and p.suffix.lower() not in skip_ext]
+
           with out.open("w", encoding="utf-8") as f:
               f.write("# REPO_BUNDLE — battery1persen-studio\n\n")
+              f.write(f"- **Versi Bundle:** `{version}`\n- **Diperbarui:** `{wib_now}`\n- **Perubahan:** {commit_msg}\n- **Raw URL:** {raw_url}\n\n---\n\n")
               for p in files:
                   f.write(f"## {p.as_posix()}\n\n{fence}\n{p.read_text(encoding='utf-8', errors='replace')}\n{fence}\n\n")
-          print(f"[OK] Bundled {len(files)} files -> {out} ({out.stat().st_size} bytes)")
+
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as gho:
+              gho.write(f"version={version}\nupdated_at={wib_now}\nraw_url={raw_url}\ncommit_msg={commit_msg}\n")
           PY
       - name: Save REPO_BUNDLE.md to Branch state
         run: |
@@ -47,14 +77,20 @@ jobs:
           git config user.name "battery1persen-bot"
           git config user.email "bot@users.noreply.github.com"
           git add REPO_BUNDLE.md
-          git diff --cached --quiet || (git commit -m "chore(state): update REPO_BUNDLE.md" && git push origin HEAD:state)
+          git diff --cached --quiet || (git commit -m "chore(state): bundle ${{ steps.gen.outputs.version }}" && git push origin HEAD:state)
       - name: Send REPO_BUNDLE.md to Telegram
         if: env.TELEGRAM_BOT_TOKEN != '' && env.TELEGRAM_CHAT_ID != ''
+        env:
+          B_VER: ${{ steps.gen.outputs.version }}
+          B_TIME: ${{ steps.gen.outputs.updated_at }}
+          B_MSG: ${{ steps.gen.outputs.commit_msg }}
+          B_URL: ${{ steps.gen.outputs.raw_url }}
         run: |
+          CAPTION=$(printf "📦 REPO_BUNDLE %s\n🕒 %s\n📝 %s\n🔗 %s" "$B_VER" "$B_TIME" "$B_MSG" "$B_URL")
           curl -fsSL -X POST "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendDocument" \
             -F "chat_id=${TELEGRAM_CHAT_ID}" \
             -F "document=@REPO_BUNDLE.md" \
-            -F "caption=📦 REPO_BUNDLE.md (${GITHUB_SHA::7})" >/dev/null
+            -F "caption=${CAPTION}" >/dev/null
 
 ```
 
