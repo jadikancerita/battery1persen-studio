@@ -1,0 +1,3011 @@
+# REPO_BUNDLE — battery1persen-studio
+
+## .github/workflows/bundle-repo.yml
+
+```
+name: Auto Bundle Repo
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  bundle:
+    runs-on: ubuntu-latest
+    env:
+      TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+      TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Generate REPO_BUNDLE.md
+        run: |
+          python - << 'PY'
+          import pathlib
+          root, out = pathlib.Path("."), pathlib.Path("REPO_BUNDLE.md")
+          skip_dirs = {".git", "node_modules", "__pycache__", "workspace"}
+          skip_ext = (".ttf", ".woff", ".woff2", ".png", ".jpg", ".jpeg", ".webp", ".gif", ".wav", ".mp3", ".mp4", ".zip")
+          fence = "`" * 3
+          files = [p for p in sorted(root.rglob("*")) if p.is_file() and not any(d in skip_dirs for d in p.parts) and p.name not in {"REPO_BUNDLE.md", "package-lock.json"} and p.suffix.lower() not in skip_ext]
+          with out.open("w", encoding="utf-8") as f:
+              f.write("# REPO_BUNDLE — battery1persen-studio\n\n")
+              for p in files:
+                  f.write(f"## {p.as_posix()}\n\n{fence}\n{p.read_text(encoding='utf-8', errors='replace')}\n{fence}\n\n")
+          print(f"[OK] Bundled {len(files)} files -> {out} ({out.stat().st_size} bytes)")
+          PY
+      - name: Save REPO_BUNDLE.md to Branch state
+        run: |
+          git fetch origin state
+          git worktree add /tmp/state-tree origin/state
+          cp REPO_BUNDLE.md /tmp/state-tree/REPO_BUNDLE.md
+          cd /tmp/state-tree
+          git config user.name "battery1persen-bot"
+          git config user.email "bot@users.noreply.github.com"
+          git add REPO_BUNDLE.md
+          git diff --cached --quiet || (git commit -m "chore(state): update REPO_BUNDLE.md" && git push origin HEAD:state)
+      - name: Send REPO_BUNDLE.md to Telegram
+        if: env.TELEGRAM_BOT_TOKEN != '' && env.TELEGRAM_CHAT_ID != ''
+        run: |
+          curl -fsSL -X POST "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendDocument" \
+            -F "chat_id=${TELEGRAM_CHAT_ID}" \
+            -F "document=@REPO_BUNDLE.md" \
+            -F "caption=📦 REPO_BUNDLE.md (${GITHUB_SHA::7})" >/dev/null
+
+```
+
+## .github/workflows/deploy-worker.yml
+
+```
+name: Deploy Worker
+on:
+  push:
+    branches: [main]
+    paths: [worker.js, wrangler.toml, .github/workflows/deploy-worker.yml]
+  workflow_dispatch:
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: node --check worker.js
+      - uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+
+```
+
+## .github/workflows/github-bot.yml
+
+```
+name: GitHub Issue Studio Bot
+on:
+  issues:
+    types: [opened]
+  issue_comment:
+    types: [created]
+
+permissions:
+  contents: write
+  issues: write
+  actions: read
+
+jobs:
+  parse:
+    runs-on: ubuntu-latest
+    outputs:
+      should_produce: ${{ steps.bot.outputs.should_produce }}
+      episode_id: ${{ steps.bot.outputs.episode_id }}
+      topic: ${{ steps.bot.outputs.topic }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.11" }
+      - id: bot
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: python scripts/github_bot.py
+
+  produce:
+    needs: parse
+    if: needs.parse.outputs.should_produce == 'true'
+    uses: ./.github/workflows/produce-episode.yml
+    with:
+      episode_id: ${{ needs.parse.outputs.episode_id }}
+      topic: ${{ needs.parse.outputs.topic }}
+    secrets: inherit
+
+```
+
+## .github/workflows/golden-test.yml
+
+```
+name: Syntax & Contract Guard
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.11" }
+      - uses: actions/setup-node@v4
+        with: { node-version: "20" }
+      - run: bash scripts/preflight.sh
+
+```
+
+## .github/workflows/produce-episode.yml
+
+```
+name: Produce battery1persen Episode
+on:
+  workflow_call:
+    inputs:
+      episode_id: { required: true, type: string }
+      topic: { required: false, type: string, default: "" }
+      chat_id: { required: false, type: string, default: "" }
+  repository_dispatch:
+    types: [produce_episode]
+  workflow_dispatch:
+    inputs:
+      episode_id: { required: true, default: "018" }
+      topic: { required: false, default: "" }
+      chat_id: { required: false, default: "" }
+
+concurrency:
+  group: produce-ep-${{ inputs.episode_id || github.event.client_payload.episode_id || github.event.inputs.episode_id }}
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      RAW_EP: ${{ inputs.episode_id || github.event.client_payload.episode_id || github.event.inputs.episode_id }}
+      TOPIC: ${{ inputs.topic || github.event.client_payload.topic || github.event.inputs.topic || '' }}
+      CID: ${{ inputs.chat_id || github.event.client_payload.chat_id || github.event.inputs.chat_id || secrets.TELEGRAM_CHAT_ID }}
+      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+      TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+      TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Fetch Episode Inputs from Branch state
+        run: |
+          EP=$(printf "%03d" "$((10#$RAW_EP))")
+          mkdir -p "workspace/episodes/ep$EP"
+          git fetch origin state
+          git archive origin/state "episodes/ep$EP" 2>/dev/null | tar -x -C workspace || true
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: "pip"
+          cache-dependency-path: "pipeline/requirements.txt"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: "npm"
+          cache-dependency-path: "pipeline/package-lock.json"
+
+      - name: Install Dependencies
+        run: |
+          sudo apt-get update && sudo apt-get install -y ffmpeg fonts-noto-core
+          pip install -r pipeline/requirements.txt
+          npm --prefix pipeline ci
+          npx --prefix pipeline playwright install chromium --with-deps
+
+      - name: Notify Started
+        run: |
+          EP=$(printf "%03d" "$((10#$RAW_EP))")
+          python pipeline/6_telegram_notify.py --status started --episode "$EP" --chat-id "$CID"
+
+      - name: Run Production Pipeline (1 to 5)
+        run: |
+          set -euo pipefail
+          EP=$(printf "%03d" "$((10#$RAW_EP))")
+          OUTDIR="workspace/episodes/ep$EP"
+          LOG_FILE="$OUTDIR/pipeline.log"
+          MD_IN=""; [ -f "$OUTDIR/input_script.md" ] && MD_IN="$OUTDIR/input_script.md"
+          VO_IN=""; [ -f "$OUTDIR/input_vo.bin" ] && VO_IN="$OUTDIR/input_vo.bin"
+
+          run_step() {
+            local label="$1"; shift
+            echo "=== [$label] ===" | tee -a "$LOG_FILE"
+            if ! "$@" 2>&1 | tee -a "$LOG_FILE"; then
+              [ -f "$OUTDIR/validation_error.txt" ] || printf "Gagal pada tahap: %s\n\n%s" "$label" "$(tail -n 25 "$LOG_FILE")" > "$OUTDIR/validation_error.txt"
+              exit 1
+            fi
+          }
+
+          run_step "1_generate_script_vo" python pipeline/1_generate_script_vo.py --episode "$EP" --topic "$TOPIC" --script-file "$MD_IN" --vo-file "$VO_IN" --outdir "$OUTDIR"
+          run_step "2_subtitle_engine" python pipeline/2_subtitle_engine.py --wav "$OUTDIR/vo.wav" --meta "$OUTDIR/meta.json" --outdir "$OUTDIR"
+          run_step "3_validate_sync" python pipeline/3_validate_sync.py --outdir "$OUTDIR"
+          run_step "4_render_frames" node pipeline/4_render_frames.js --html "master-base/index.html" --registry "master-base/assets_library.json" --outdir "$OUTDIR"
+          run_step "5_mux_ffmpeg" bash pipeline/5_mux_ffmpeg.sh "$EP" "$OUTDIR"
+
+      - name: Save Light Metadata to Branch state
+        run: |
+          EP=$(printf "%03d" "$((10#$RAW_EP))")
+          git fetch origin state
+          git worktree add /tmp/state-tree origin/state
+          mkdir -p "/tmp/state-tree/episodes/ep$EP"
+          cp workspace/episodes/ep$EP/*.{md,srt,json} "/tmp/state-tree/episodes/ep$EP/" 2>/dev/null || true
+          cd /tmp/state-tree
+          git config user.name "battery1persen-bot"
+          git config user.email "bot@users.noreply.github.com"
+          git add .
+          git diff --cached --quiet || (git commit -m "chore(state): archive ep$EP metadata" && git push origin HEAD:state)
+
+      - name: Upload MP4 to Release & Telegram
+        if: success()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          EP=$(printf "%03d" "$((10#$RAW_EP))")
+          MP4=$(ls workspace/episodes/ep$EP/*.mp4 | head -n 1)
+          gh release create "ep-$EP" "$MP4" --title "Episode $EP" --notes "Rendered via GitHub Bot" || gh release upload "ep-$EP" "$MP4" --clobber
+          python pipeline/6_telegram_notify.py --status success --episode "$EP" --outdir "workspace/episodes/ep$EP" --chat-id "$CID"
+
+      - name: Notify Failed
+        if: failure()
+        run: |
+          EP=$(printf "%03d" "$((10#$RAW_EP))")
+          python pipeline/6_telegram_notify.py --status failed --episode "$EP" --outdir "workspace/episodes/ep$EP" --chat-id "$CID"
+
+```
+
+## .gitignore
+
+```
+node_modules/
+pipeline/node_modules/
+__pycache__/
+pipeline/__pycache__/
+*.pyc
+*.pyo
+.DS_Store
+episodes/**/vo_raw.pcm
+episodes/**/visual_raw.mp4
+bot.log
+
+```
+
+## MASTER_INSTRUCTION.md
+
+```
+# MASTER INSTRUCTION — BATTERY1PERSEN STUDIO (GUARDRAIL)
+
+1. **Zero-Paste Workflow (Jangan Menyuruh Tempel Output):** Dilarang menyuruh pengguna menyalin-tempel hasil output terminal (`cat`, `ls`, `sed`, `grep`) ke chat untuk sekadar inspeksi kode. Gunakan skrip Python/Node mandiri yang membaca dan memvalidasi isi file langsung di lokal sebelum memodifikasi, lalu mencetak status ringkas (`[OK]` / `[ERR]`). Output terminal hanya diminta jika benar-benar terjadi error saat eksekusi.
+2. **Anti-Halusinasi & Verifikasi Lokal:** Di dalam skrip pembaruan, wajib pastikan pola/simbol target benar-benar ditemukan sebelum menulis perubahan (gagal = batalkan penulisan dan laporkan baris tidak cocok), serta jangan mengarang nama file, fungsi (`initEpisode`, `renderFrameAt`, `validateSyncIntegrity`), atau enum di luar `REPO_ARCHITECTURE.md`.
+3. **Invariant Rules:**
+   - `voDurationSec` dari `vo.wav` adalah satu-satunya sumber durasi (`totalFrames = Math.round(voDurationSec * 30)`).
+   - `subtitles.srt` & `words.json` wajib dari ASR (`faster-whisper`) dengan timestamp *immutable*, huruf kecil semua, tanpa tanda baca/simbol, maksimal **2 baris × 3 kata** per layar.
+   - `pipeline/3_validate_sync.py` wajib berjalan sebelum `pipeline/4_render_frames.js` (*fail-fast*).
+4. **Protokol Error:** Hanya saat terjadi kegagalan nyata, minta 20–30 baris terakhir log/traceback (`pipeline.log` atau `validation_error.txt`), perbaiki secara terisolasi, dan verifikasi sintaks (`python -m py_compile` / `node --check`) sebelum `git push`.
+5. **Disiplin Termux & Git:** Selalu `git pull --rebase origin main` sebelum mengedit, batasi setiap blok perintah terminal maksimal ~45 baris agar tidak terpotong *clipboard* Android, dan jaga `.gitignore` (`node_modules/`, `__pycache__/`, `bot.log`, `vo_raw.pcm`, `visual_raw.mp4`).
+
+```
+
+## REPO_ARCHITECTURE.md
+
+```
+# battery1persen-studio — Arsitektur & Struktur Repositori
+
+Repositori ini menggunakan arsitektur **Audio-First Deterministic Pipeline** untuk memproduksi video vertikal `1080x1920` (30 fps) dengan sinkronisasi suara (`vo.wav`), subtitle (`subtitles.srt`), dan animasi kanvas (`master-base/renderer.js`) yang identik antara pratinjau lokal dan render *headless* GitHub Actions.
+
+## 1. Pohon Direktori Aktual & Peran Modul
+
+```text
+battery1persen-studio/
+├── .gitignore                          # Pengecualian cache, log lokal, dan berkas sementara render
+├── REPO_ARCHITECTURE.md                # Peta struktur repositori & kontrak antarmuka (dokumen ini)
+├── MASTER_INSTRUCTION.md               # Aturan operasional wajib & guardrail anti-halusinasi AI
+├── worker.js                           # Webhook & orkestrator serverless (Cloudflare Worker)
+├── wrangler.toml                       # Konfigurasi deployment Cloudflare Worker
+├── .github/
+│   └── workflows/
+│       ├── produce-episode.yml         # Workflow utama produksi episode end-to-end
+│       └── golden-test.yml             # Workflow CI uji regresi piksel (pixelmatch < 0.5%)
+├── master-base/
+│   ├── index.html                      # Host DOM bersih (canvas 540x960; overlay nonaktif saat headless)
+│   ├── renderer.js                     # Mesin visual deterministik (initEpisode, renderFrameAt)
+│   ├── assets_library.json             # Registry parameter pose, shot, prop, dan palet warna
+│   └── fonts/
+│       └── PatrickHand-Regular.ttf     # Font lokal bundel agar render bebas ketergantungan CDN
+├── pipeline/
+│   ├── requirements.txt                # Dependensi Python (google-genai, faster-whisper, numpy, scipy)
+│   ├── package.json                    # Dependensi Node.js (playwright, pixelmatch, pngjs)
+│   ├── package-lock.json               # Kunci versi dependensi Node.js
+│   ├── extract_renderer.js             # Verifikator integritas & ekstraksi renderer.js dari reference
+│   ├── 1_generate_script_vo.py         # Generator/loader script.md, vo.wav, meta.json, audio_envelope.json
+│   ├── 2_subtitle_engine.py            # ASR faster-whisper -> subtitles.srt & words.json (maks 2x3 kata)
+│   ├── 3_validate_sync.py              # Fail-Fast Sync Gate SEBELUM proses render frame dimulai
+│   ├── 4_render_frames.js              # Loop render deterministik frame-by-frame via Playwright
+│   ├── 5_mux_ffmpeg.sh                 # Penggabungan visual_raw.mp4 + vo.wav -> battery1persen_epXXX.mp4
+│   └── 6_telegram_notify.py            # Pelaporan status started, failed (beserta traceback), dan MP4
+├── reference/
+│   └── battery1persen_Master_Base_Studio_v6.html  # Referensi visual kanonik v6
+├── tests/
+│   └── golden/
+│       ├── generate_golden.js          # Pembangkit frame referensi emas (Episode 013)
+│       └── test_visual_parity.js       # Uji regresi visual otomatis pada setiap push/PR
+└── episodes/
+    ├── .latest_ep                      # Penanda nomor episode terakhir
+    └── epXXX/                          # Artefak per episode (script.md, vo.wav, meta.json, srt, words.json)
+[Telegram / Dispatch]
+        │
+        ▼
+1. pipeline/1_generate_script_vo.py  ──► script.md, vo.wav (48kHz mono), meta.json, audio_envelope.json
+        │
+        ▼
+2. pipeline/2_subtitle_engine.py     ──► subtitles.srt & words.json (huruf kecil, tanpa tanda baca, maks 2 baris x 3 kata)
+        │
+        ▼
+3. pipeline/3_validate_sync.py       ──► HARD-STOP GATE (gagal -> tulis validation_error.txt & exit 1)
+        │
+        ▼
+4. pipeline/4_render_frames.js       ──► Playwright headless -> renderFrameAt(i, 30) -> visual_raw.mp4
+        │
+        ▼
+5. pipeline/5_mux_ffmpeg.sh          ──► Muxing H.264 + AAC 192kbps -> battery1persen_epXXX.mp4
+        │
+        ▼
+6. pipeline/6_telegram_notify.py     ──► Kirim MP4 + SRT ke Telegram (atau log error jika gagal)
+---
+
+### Langkah 2 — Simpan `MASTER_INSTRUCTION.md` & Rapikan `.gitignore`
+
+```bash
+cat << 'EOF' > MASTER_INSTRUCTION.md
+# MASTER INSTRUCTION — BATTERY1PERSEN STUDIO (AI & DEV GUARDRAIL)
+
+Setiap asisten AI (Gemini) dan pengembang yang memodifikasi repositori `battery1persen-studio` WAJIB mematuhi seluruh aturan berikut tanpa pengecualian:
+
+## 1. Protokol Anti-Halusinasi (Read-Before-Write)
+1. **Dilarang Menebak Isi File:** Sebelum menulis *patch*, regex, atau modifikasi pada file yang sudah ada, wajib konfirmasi isi aktual file tersebut terlebih dahulu (`git ls-files`, `cat`, `head`, `tail`, atau `grep`). Jika belum terlihat di konteks percakapan, minta cuplikan baris target dulu—jangan mengarang nama fungsi, variabel, atau struktur dari ingatan.
+2. **Patuhi Struktur Repo Aktual:** Hanya gunakan jalur file dan nama fungsi yang tercatat di `REPO_ARCHITECTURE.md` dan terbukti ada di repositori. Jangan mencampur kode bot Telegram ke dalam `master-base/renderer.js`, dan jangan menaruh logika kanvas ke dalam skrip `pipeline/*.py`.
+3. **Jaga Kompatibilitas CI & Golden Test:** Setiap perubahan pada `master-base/renderer.js` atau `master-base/index.html` tidak boleh merusak `window.initEpisode`, `window.renderFrameAt`, mekanisme `pipeline/extract_renderer.js`, maupun ambang batas `tests/golden/test_visual_parity.js` (`pixelmatch < 0.5%`).
+
+## 2. Kontrak Teknis Tak Bisa Ditawar (Invariant Rules)
+1. **Audio-First Single Source of Truth:** `voDurationSec` dari `vo.wav` adalah satu-satunya acuan durasi. Total frame wajib `Math.round(voDurationSec * fps)` pada `30 fps`.
+2. **Immutable Subtitle Timestamps & Format Ketat:** `subtitles.srt` dan `words.json` wajib bersumber dari alignment audio VO (`faster-whisper`). Teks tampilan wajib huruf kecil semua, tanpa tanda baca/simbol (angka & simbol dikonversi ke kata bahasa Indonesia), dan maksimal **2 baris × 3 kata** per layar tanpa menggeser timestamp `start`/`end`.
+3. **Fail-Fast Validation:** `pipeline/3_validate_sync.py` wajib dieksekusi sebelum `pipeline/4_render_frames.js`. Jika gagal, tulis penyebab ke `validation_error.txt` dan hentikan proses (`exit 1`).
+4. **Konfigurasi Model Dinamis:** Nama model eksternal (`GEMINI_TEXT_MODEL`, `GEMINI_TTS_MODEL`, `WHISPER_MODEL`) wajib dibaca dari *environment variable* dengan mekanisme *fallback* saat terjadi `404 NOT_FOUND` atau `400 INVALID_ARGUMENT`.
+
+## 3. Protokol Penanganan Error (3 Langkah Wajib)
+Saat terjadi error di Termux atau GitHub Actions, AI dilarang menebak penyebabnya. Wajib ikuti urutan berikut:
+1. **Isolasi Bukti:** Identifikasi nama *step* yang gagal dan baca 30–40 baris terakhir log/traceback (`pipeline.log` atau `validation_error.txt`).
+2. **Inspeksi Kode Terkait:** Baca baris spesifik pada skrip yang memicu *traceback* tersebut sebelum menyusun solusi.
+3. **Perbaikan Terisolasi & Verifikasi Instan:** Terapkan perbaikan hanya pada modul yang bermasalah, lalu wajib sertakan perintah cek sintaks (`python -m py_compile` untuk `.py`, `node --check` untuk `.js`) sebelum `git push`.
+
+## 4. Disiplin Eksekusi Termux & Git
+1. **Selaraskan Cabang Sebelum Mengubah Kode:** Selalu jalankan `git fetch origin && git pull --rebase origin main` sebelum mengedit file di Termux agar tidak bentrok dengan *commit* otomatis dari `battery1persen-bot`.
+2. **Perintah Aman Termux:** Saat memberikan perintah penulisan file di terminal Android, pecah per satu file (`cat << 'EOF' > path/file`) dan gunakan *raw-string* (`r"""..."""`) untuk regex Python agar terhindar dari kesalahan *escape* maupun pemotongan *clipboard*.
+3. **Kebersihan Repositori:** Jangan pernah meng-commit `node_modules/`, `__pycache__/`, `bot.log`, `vo_raw.pcm`, atau `visual_raw.mp4`.
+
+
+## Alur Branch
+- `main`: kode saja, ubah lewat Pull Request.
+- `data`: input bot (`episodes/`).
+- Hasil render: artifact GitHub Actions (7 hari) dan Telegram.
+
+```
+
+## master-base/assets_library.json
+
+```
+{
+  "version": "6.1",
+  "poses": {
+    "bungkuk_lelah": {
+      "yOffset": 13,
+      "tilt": 0.08,
+      "slouchH": 22,
+      "sitBlend": 0,
+      "sprawlBlend": 0,
+      "lidDrop": 0.8,
+      "pupilR": 4.4,
+      "eyeLookX": 0,
+      "eyeLookY": 3.0,
+      "earDroop": 0.48,
+      "smile": 0.25
+    },
+    "ngesot_malas": {
+      "yOffset": 70,
+      "tilt": 0.16,
+      "slouchH": 24,
+      "sitBlend": 1,
+      "sprawlBlend": 1,
+      "lidDrop": 0.84,
+      "pupilR": 4.4,
+      "eyeLookX": 2.5,
+      "eyeLookY": 3.4,
+      "earDroop": 0.5,
+      "smile": 0.26
+    },
+    "kluntrak_kluntruk": {
+      "yOffset": 4,
+      "tilt": 0.0,
+      "slouchH": 10,
+      "sitBlend": 0,
+      "sprawlBlend": 0,
+      "lidDrop": 0.74,
+      "pupilR": 4.6,
+      "eyeLookX": 0,
+      "eyeLookY": 2.4,
+      "earDroop": 0.25,
+      "smile": 0.34,
+      "motion": "waddle"
+    },
+    "ngambang_pasrah": {
+      "yOffset": -22,
+      "tilt": -0.04,
+      "slouchH": 6,
+      "sitBlend": 0,
+      "sprawlBlend": 0,
+      "lidDrop": 0.72,
+      "pupilR": 4.6,
+      "eyeLookX": 0,
+      "eyeLookY": 2.0,
+      "earDroop": 0.32,
+      "smile": 0.38,
+      "motion": "hover"
+    },
+    "duduk_santai": {
+      "yOffset": 42,
+      "tilt": -0.02,
+      "slouchH": 10,
+      "sitBlend": 1,
+      "sprawlBlend": 0,
+      "lidDrop": 0.66,
+      "pupilR": 4.6,
+      "eyeLookX": 1.5,
+      "eyeLookY": 1.0,
+      "earDroop": 0.12,
+      "smile": 0.8
+    },
+    "duduk_tenang": {
+      "yOffset": 42,
+      "tilt": 0.01,
+      "slouchH": 12,
+      "sitBlend": 1,
+      "sprawlBlend": 0,
+      "lidDrop": 0.74,
+      "pupilR": 4.6,
+      "eyeLookX": 0,
+      "eyeLookY": 2.0,
+      "earDroop": 0.15,
+      "smile": 0.62
+    },
+    "menoleh": {
+      "yOffset": 0,
+      "tilt": 0.04,
+      "slouchH": 6,
+      "sitBlend": 0,
+      "sprawlBlend": 0,
+      "lidDrop": 0.68,
+      "pupilR": 4.6,
+      "eyeLookX": 5.0,
+      "eyeLookY": 1.5,
+      "earDroop": 0.06,
+      "smile": 0.38
+    },
+    "angguk_hangat": {
+      "yOffset": 2,
+      "tilt": 0.03,
+      "slouchH": 6,
+      "sitBlend": 0,
+      "sprawlBlend": 0,
+      "lidDrop": 0.66,
+      "pupilR": 4.6,
+      "eyeLookX": 0,
+      "eyeLookY": 1.8,
+      "earDroop": -0.05,
+      "smile": 0.85
+    },
+    "melotot_atap": {
+      "yOffset": -2,
+      "tilt": -0.045,
+      "slouchH": 4,
+      "sitBlend": 0,
+      "sprawlBlend": 0,
+      "lidDrop": 0.04,
+      "pupilR": 2.8,
+      "eyeLookX": 1.5,
+      "eyeLookY": -6.5,
+      "earDroop": -0.26,
+      "smile": 0.15,
+      "motion": "micro_shake"
+    },
+    "tepar_kasur": {
+      "yOffset": 96,
+      "tilt": 1.38,
+      "slouchH": 12,
+      "sitBlend": 1,
+      "sprawlBlend": 1,
+      "lidDrop": 0.96,
+      "pupilR": 4.0,
+      "eyeLookX": 0,
+      "eyeLookY": 2.0,
+      "earDroop": 0.62,
+      "smile": 0.35
+    },
+    "mikir_keras": {
+      "yOffset": 2,
+      "tilt": -0.055,
+      "slouchH": 8,
+      "sitBlend": 0,
+      "sprawlBlend": 0,
+      "lidDrop": 0.44,
+      "pupilR": 4.0,
+      "eyeLookX": 5.4,
+      "eyeLookY": -4.8,
+      "earDroop": -0.08,
+      "smile": 0.45
+    },
+    "ngakak_tertahan": {
+      "yOffset": 5,
+      "tilt": -0.09,
+      "slouchH": 10,
+      "sitBlend": 0,
+      "sprawlBlend": 0,
+      "lidDrop": 0.92,
+      "pupilR": 4.0,
+      "eyeLookX": 0,
+      "eyeLookY": -2.0,
+      "earDroop": -0.18,
+      "smile": 0.96,
+      "motion": "laugh_bounce"
+    },
+    "baterai_kedip_merah": {
+      "yOffset": 0,
+      "tilt": 0.02,
+      "slouchH": 8,
+      "sitBlend": 0.2,
+      "sprawlBlend": 0,
+      "lidDrop": 0.9,
+      "pupilR": 2.0,
+      "eyeLookX": 0,
+      "eyeLookY": 1.0,
+      "earDroop": 0.4,
+      "smile": -0.2
+    },
+    "mata_setengah_tutup": {
+      "yOffset": 2,
+      "tilt": -0.05,
+      "slouchH": 5,
+      "sitBlend": 0.1,
+      "sprawlBlend": 0,
+      "lidDrop": 0.5,
+      "pupilR": 4.0,
+      "eyeLookX": 2.0,
+      "eyeLookY": -1.0,
+      "earDroop": 0.1,
+      "smile": 0.1
+    },
+    "kepala_menengok_lambat": {
+      "yOffset": -2,
+      "tilt": -0.15,
+      "slouchH": 2,
+      "sitBlend": 0,
+      "sprawlBlend": 0,
+      "lidDrop": 0.2,
+      "pupilR": 4.5,
+      "eyeLookX": -5.0,
+      "eyeLookY": 0.5,
+      "earDroop": 0.05,
+      "smile": 0.2
+    },
+    "rebahan_lemas": {
+      "yOffset": 15,
+      "tilt": 0.25,
+      "slouchH": 25,
+      "sitBlend": 0.0,
+      "sprawlBlend": 1.0,
+      "lidDrop": 0.8,
+      "pupilR": 3.0,
+      "eyeLookX": 1.0,
+      "eyeLookY": 3.0,
+      "earDroop": 0.6,
+      "smile": -0.4
+    },
+    "meleleh_lantai": {
+      "yOffset": 80,
+      "tilt": 0.15,
+      "slouchH": 35,
+      "sitBlend": 0.8,
+      "sprawlBlend": 1.0,
+      "lidDrop": 0.85,
+      "pupilR": 3.8,
+      "eyeLookX": -0.1,
+      "eyeLookY": -3.0,
+      "earDroop": 0.5,
+      "smile": 0.1
+    },
+    "tatap_layar": {
+      "yOffset": 0,
+      "tilt": 0.02,
+      "slouchH": 8,
+      "sitBlend": 0.2,
+      "sprawlBlend": 0.0,
+      "lidDrop": 0.2,
+      "pupilR": 5.0,
+      "eyeLookX": 0.0,
+      "eyeLookY": 0.5,
+      "earDroop": 0.0,
+      "smile": 0.4
+    }
+  },
+  "shots": {
+    "establishing_wide": {
+      "zoom": 0.94,
+      "anchor": "center",
+      "panX": 0,
+      "panY": 8,
+      "tiltAmp": 0.0,
+      "dolly": 0.0
+    },
+    "medium_follow": {
+      "zoom": 1.04,
+      "anchor": "body",
+      "panX": 0,
+      "panY": 0,
+      "tiltAmp": 0.0,
+      "dolly": 0.0
+    },
+    "closeup_deadpan": {
+      "zoom": 1.32,
+      "anchor": "head",
+      "panX": 0,
+      "panY": 16,
+      "tiltAmp": 0.01,
+      "dolly": 0.02
+    },
+    "punchline_snap": {
+      "zoom": 1.4,
+      "anchor": "head",
+      "panX": 0,
+      "panY": 18,
+      "tiltAmp": -0.02,
+      "dolly": 0.04
+    },
+    "low_floor_melt": {
+      "zoom": 1.2,
+      "anchor": "floor",
+      "panX": 0,
+      "panY": -52,
+      "tiltAmp": 0.015,
+      "dolly": 0.0
+    },
+    "overthink_dutch": {
+      "zoom": 1.12,
+      "anchor": "head",
+      "panX": -6,
+      "panY": 6,
+      "tiltAmp": 0.036,
+      "dolly": 0.08
+    },
+    "close_up": {
+      "zoom": 1.5,
+      "anchor": "head",
+      "panX": 0,
+      "panY": -20,
+      "tiltAmp": 0.02,
+      "dolly": 0.05
+    },
+    "medium_shot": {
+      "zoom": 1.0,
+      "anchor": "body",
+      "panX": 0,
+      "panY": 0,
+      "tiltAmp": 0.01,
+      "dolly": 0.02
+    },
+    "wide_shot": {
+      "zoom": 0.7,
+      "anchor": "stage",
+      "panX": 0,
+      "panY": 40,
+      "tiltAmp": 0.005,
+      "dolly": 0.01
+    },
+    "extreme_close_up": {
+      "zoom": 2.2,
+      "anchor": "head",
+      "panX": 5,
+      "panY": -35,
+      "tiltAmp": 0.03,
+      "dolly": 0.08
+    }
+  },
+  "props": {
+    "none": [],
+    "hp_scroll": [
+      {
+        "type": "rect",
+        "anchor": "body",
+        "x": 86,
+        "y": 4,
+        "w": 24,
+        "h": 40,
+        "r": 5,
+        "fill": "#d6eaf8",
+        "width": 3.0
+      },
+      {
+        "type": "line",
+        "anchor": "body",
+        "x1": 92,
+        "y1": 14,
+        "x2": 104,
+        "y2": 14,
+        "width": 2.0
+      }
+    ],
+    "hujan_jendela": [
+      {
+        "type": "rect",
+        "anchor": "stage",
+        "x": 62,
+        "y": 334,
+        "w": 92,
+        "h": 112,
+        "r": 8,
+        "fill": "rgba(214,234,248,0.45)",
+        "width": 3.0
+      },
+      {
+        "type": "line",
+        "anchor": "stage",
+        "x1": 108,
+        "y1": 334,
+        "x2": 108,
+        "y2": 446,
+        "width": 2.4
+      },
+      {
+        "type": "line",
+        "anchor": "stage",
+        "x1": 62,
+        "y1": 390,
+        "x2": 154,
+        "y2": 390,
+        "width": 2.4
+      }
+    ],
+    "kopi_panas": [
+      {
+        "type": "rect",
+        "anchor": "body",
+        "x": 92,
+        "y": 2,
+        "w": 22,
+        "h": 24,
+        "r": 4,
+        "fill": "#fffdf6",
+        "width": 3.0
+      },
+      {
+        "type": "line",
+        "anchor": "body",
+        "x1": 99,
+        "y1": -6,
+        "x2": 97,
+        "y2": -18,
+        "width": 2.0
+      }
+    ],
+    "handuk_basah": [
+      {
+        "type": "rect",
+        "anchor": "head",
+        "x": -20,
+        "y": -50,
+        "w": 40,
+        "h": 15,
+        "r": 5,
+        "fill": "#a0c4ff",
+        "width": 2.0
+      }
+    ],
+    "gelas_kosong": [
+      {
+        "type": "rect",
+        "anchor": "ground",
+        "x": 120,
+        "y": -40,
+        "w": 25,
+        "h": 40,
+        "r": 2,
+        "fill": "#e2ece9",
+        "width": 2.5
+      }
+    ],
+    "selimut_tipis": [
+      {
+        "type": "rect",
+        "anchor": "body",
+        "x": -60,
+        "y": 20,
+        "w": 120,
+        "h": 80,
+        "r": 10,
+        "fill": "#ffcad4",
+        "width": 3.0
+      }
+    ],
+    "jendela_kaca": [
+      {
+        "type": "rect",
+        "anchor": "stage",
+        "x": -180,
+        "y": -200,
+        "w": 100,
+        "h": 200,
+        "r": 8,
+        "fill": "#bdb2ff",
+        "width": 4.0
+      }
+    ],
+    "jam_dinding": [
+      {
+        "type": "circle",
+        "anchor": "top",
+        "x": 0,
+        "y": 120,
+        "w": 70,
+        "h": 70,
+        "r": 35,
+        "fill": "#ffffff",
+        "width": 3.0
+      }
+    ],
+    "komen_melayang": [
+      {
+        "type": "rect",
+        "anchor": "center",
+        "x": 120,
+        "y": -150,
+        "w": 180,
+        "h": 50,
+        "r": 12,
+        "fill": "#f0f0f0",
+        "width": 2.0
+      }
+    ],
+    "bantal_selimut": [
+      {
+        "type": "rect",
+        "anchor": "ground",
+        "x": -100,
+        "y": -20,
+        "w": 140,
+        "h": 70,
+        "r": 20,
+        "fill": "#e6f2ff",
+        "width": 3.0
+      }
+    ],
+    "charger_colokan": [],
+    "kipas_angin": [],
+    "galon_kosong": [],
+    "mie_instan": [],
+    "laptop_kerja": []
+  }
+}
+
+```
+
+## master-base/index.html
+
+```
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>battery1persen · Master Base Modular</title>
+<style>
+@font-face {
+  font-family: 'Patrick Hand';
+  src: url('./fonts/PatrickHand-Regular.ttf') format('truetype');
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: block;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; background: #171615; color: #f3eee4; font-family: 'Patrick Hand', cursive, sans-serif; }
+.app { max-width: 540px; margin: 0 auto; padding: 10px; display: flex; flex-direction: column; align-items: center; gap: 8px; }
+canvas#stage { display: block; width: min(88vw, 340px); aspect-ratio: 9/16; border-radius: 16px; border: 2px solid #3c3834; }
+.bar { display: flex; gap: 8px; }
+button { font-family: inherit; font-size: 15px; padding: 7px 12px; border-radius: 10px; border: 2px solid #1d1b19; background: #f7dc6f; color: #1d1b19; font-weight: bold; cursor: pointer; }
+</style>
+</head>
+<body>
+<div class="app">
+  <div id="headerTitle" style="color:#f7dc6f;font-size:17px;">battery1persen · Master Base</div>
+  <canvas id="stage" width="540" height="960"></canvas>
+  <div class="bar" id="previewControls">
+    <button id="btnSim">▶ Test Simulasi</button>
+    <button id="btnReset">↺ Ulang</button>
+  </div>
+</div>
+<script src="./js/parser.js"></script>
+<script src="./js/character.js"></script>
+<script src="./js/stage.js"></script>
+<script src="./js/core.js"></script>
+</body>
+</html>
+
+```
+
+## master-base/js/character.js
+
+```
+window.MB = window.MB || {};
+
+MB.lerp = (a, b, t) => a + (b - a) * t;
+const hash = n => { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
+const jitVal = (seed, amp) => (hash(seed) - 0.5) * 2 * amp;
+
+MB.Spring = class {
+  constructor(v) { this.v = v; this.vel = 0; }
+  step(t, dt) {
+    this.vel = (this.vel + (t - this.v) * 95 * dt) * Math.exp(-13 * dt);
+    this.v += this.vel * dt;
+    return this.v;
+  }
+};
+
+MB.drawCleanInkLine = (ctx, x1, y1, x2, y2, opts = {}) => {
+  const { width = 5, color = "#1d1b19", amp = 1.0, overshoot = 3.5, seed = 1 } = opts;
+  const dx = x2 - x1, dy = y2 - y1, len = Math.hypot(dx, dy) || 1;
+  const ux = dx / len, uy = dy / len;
+  const sx = x1 - ux * overshoot * 0.45, sy = y1 - uy * overshoot * 0.45;
+  const ex = x2 + ux * overshoot * 0.75, ey = y2 + uy * overshoot * 0.75;
+  const steps = Math.max(3, Math.round(len / 20));
+  ctx.save();
+  ctx.strokeStyle = color; ctx.lineWidth = width; ctx.lineCap = "round"; ctx.lineJoin = "round";
+  ctx.beginPath();
+  ctx.moveTo(sx + jitVal(seed + 1, amp), sy + jitVal(seed + 2, amp));
+  for (let i = 1; i <= steps; i++) {
+    const t = i / steps;
+    ctx.lineTo(sx + (ex - sx) * t + jitVal(seed + i * 5, amp), sy + (ey - sy) * t + jitVal(seed + i * 9, amp));
+  }
+  ctx.stroke();
+  ctx.restore();
+};
+
+MB.getCleanRoundedPts = (x, y, w, h, r, seed = 1, amp = 1.05) => {
+  const pts = [], safeR = Math.min(r, w / 2, h / 2);
+  const corners = [
+    { cx: x + w - safeR, cy: y + safeR, a0: -Math.PI / 2 },
+    { cx: x + w - safeR, cy: y + h - safeR, a0: 0 },
+    { cx: x + safeR, cy: y + h - safeR, a0: Math.PI / 2 },
+    { cx: x + safeR, cy: y + safeR, a0: Math.PI }
+  ];
+  let idx = 0;
+  for (const c of corners) {
+    for (let k = 0; k <= 4; k++) {
+      const a = c.a0 + (k / 4) * (Math.PI / 2);
+      pts.push([c.cx + Math.cos(a) * safeR + jitVal(seed + idx * 3, amp), c.cy + Math.sin(a) * safeR + jitVal(seed + idx * 5, amp)]);
+      idx++;
+    }
+  }
+  return pts;
+};
+
+MB.strokeCleanPoly = (ctx, pts, opts = {}) => {
+  const { width = 5, color = "#1d1b19", fill = null, overshoot = 4.0 } = opts;
+  if (pts.length < 2) return;
+  ctx.save();
+  if (fill) {
+    ctx.fillStyle = fill;
+    ctx.beginPath(); ctx.moveTo(pts[0][0], pts[0][1]);
+    for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1]);
+    ctx.closePath(); ctx.fill();
+  }
+  ctx.strokeStyle = color; ctx.lineWidth = width; ctx.lineCap = "round"; ctx.lineJoin = "round";
+  ctx.beginPath(); ctx.moveTo(pts[0][0], pts[0][1]);
+  for (let i = 1; i < pts.length; i++) {
+    const prev = pts[i - 1], curr = pts[i];
+    ctx.quadraticCurveTo(prev[0], prev[1], (prev[0] + curr[0]) / 2, (prev[1] + curr[1]) / 2);
+  }
+  const last = pts[pts.length - 1];
+  ctx.lineTo(last[0], last[1]); ctx.lineTo(pts[0][0], pts[0][1]);
+  const dx = pts[1][0] - pts[0][0], dy = pts[1][1] - pts[0][1], d = Math.hypot(dx, dy) || 1;
+  ctx.lineTo(pts[0][0] + (dx / d) * overshoot, pts[0][1] + (dy / d) * overshoot);
+  ctx.stroke();
+  ctx.restore();
+};
+
+MB.drawWings = (ctx, bx, bw, attachY, wingAngle, wingDroop, isAsym) => {
+  [-1, 1].forEach((side, idx) => {
+    ctx.save();
+    ctx.translate(side === -1 ? bx + 4 : bx + bw - 4, attachY + wingDroop * 14);
+    ctx.rotate(side * (-wingAngle * ((isAsym && side === 1) ? 0.35 : 1.0) + wingDroop * 0.85));
+    ctx.beginPath();
+    ctx.moveTo(0, -10);
+    ctx.bezierCurveTo(side * 22, -28, side * 44, -18, side * 42, 0);
+    ctx.quadraticCurveTo(side * 37, 13, side * 28, 11);
+    ctx.quadraticCurveTo(side * 23, 24, side * 11, 19);
+    ctx.quadraticCurveTo(side * 4, 17, 0, 12);
+    ctx.closePath();
+    ctx.fillStyle = "#fffdf6"; ctx.fill();
+    ctx.strokeStyle = "#1d1b19"; ctx.lineWidth = 4.4; ctx.lineCap = "round"; ctx.lineJoin = "round"; ctx.stroke();
+    MB.drawCleanInkLine(ctx, side * 9, 1, side * 25, 3, { width: 2.1, color: "rgba(29,27,25,0.45)", amp: 0.45, overshoot: 1.5, seed: 170 + idx });
+    ctx.restore();
+  });
+};
+
+MB.drawEarsAndCap = (ctx, by, earDroop) => {
+  MB.strokeCleanPoly(ctx, MB.getCleanRoundedPts(-21, by - 15, 42, 17, 5, 51, 0.85), { width: 4.5, fill: "#e8e1d3", overshoot: 3.2 });
+  MB.strokeCleanPoly(ctx, MB.getCleanRoundedPts(-19.8, by - 13.8, 39.6, 14.6, 4.5, 53, 1.1), { width: 1.5, color: "rgba(29,27,25,0.34)", overshoot: 2.0 });
+  [-1, 1].forEach((side, idx) => {
+    ctx.save();
+    ctx.translate(side * 46, by + 5); ctx.rotate(side * earDroop * 0.58);
+    const inX = -side * 16, inY = -3, tipX = side * 12, tipY = -32, outX = side * 20, outY = 3;
+    ctx.fillStyle = "#fffdf6";
+    ctx.beginPath(); ctx.moveTo(inX, inY); ctx.quadraticCurveTo(tipX * 0.3, tipY * 0.85, tipX, tipY); ctx.quadraticCurveTo(outX * 0.85, tipY * 0.5, outX, outY); ctx.closePath(); ctx.fill();
+    MB.drawCleanInkLine(ctx, inX, inY, tipX, tipY, { width: 4.8, amp: 0.9, overshoot: 3.2, seed: 60 + idx });
+    MB.drawCleanInkLine(ctx, tipX, tipY, outX, outY, { width: 4.8, amp: 0.9, overshoot: 3.2, seed: 65 + idx });
+    ctx.restore();
+  });
+};
+
+MB.drawTail = (ctx, startX, startY, pose, phase) => {
+  let c1x = startX + 28, c1y = startY - 6, c2x = startX + 50, c2y = startY + 24, tipX = startX + 38, tipY = startY + 54;
+  if (pose === "flick") { const w = Math.sin(phase * 3.2) * 15; c1y = startY - 20; c2x = startX + 44 + w * 0.4; c2y = startY - 38; tipX = startX + 32 + w; tipY = startY - 60; }
+  else if (pose === "metronome") { const s = Math.sin(phase * 2.3) * 24; c1x = startX + 26; c1y = startY - 18; c2x = startX + 36 + s * 0.5; c2y = startY - 40; tipX = startX + 30 + s; tipY = startY - 64; }
+  else if (pose === "drag_ground") { c1x = startX + 28; c1y = startY + 28; c2x = startX + 56; c2y = startY + 48; tipX = startX + 82; tipY = startY + 50; }
+  else if (pose === "curl_front") { c1x = startX + 28; c1y = startY + 26; c2x = startX + 8; c2y = startY + 52; tipX = startX - 36; tipY = startY + 50; }
+  else if (pose === "ready_front") { const s = Math.sin(phase * 1.3) * 6; c1x = startX + 26; c1y = startY + 20; c2x = startX + 18 + s; c2y = startY + 48; tipX = startX - 18 + s; tipY = startY + 50; }
+  else { const s = Math.sin(phase * 1.4) * 10; c2x = startX + 48 + s * 0.4; tipX = startX + 36 + s; }
+  ctx.save(); ctx.strokeStyle = "#1d1b19"; ctx.lineWidth = 4.8; ctx.lineCap = "round";
+  ctx.beginPath(); ctx.moveTo(startX, startY); ctx.bezierCurveTo(c1x, c1y, c2x, c2y, tipX, tipY); ctx.stroke();
+  ctx.translate(tipX, tipY); ctx.rotate(Math.atan2(tipY - c2y, tipX - c2x));
+  MB.strokeCleanPoly(ctx, MB.getCleanRoundedPts(0, -7, 14, 14, 3, 70, 0.7), { width: 3.2, fill: "#fffdf6", overshoot: 2.0 });
+  MB.drawCleanInkLine(ctx, 14, -3.5, 22, -3.5, { width: 2.6, amp: 0.3, overshoot: 0.8, seed: 71 });
+  MB.drawCleanInkLine(ctx, 14, 3.5, 22, 3.5, { width: 2.6, amp: 0.3, overshoot: 0.8, seed: 72 });
+  ctx.restore();
+};
+
+MB.drawFace = (ctx, eyeY, p) => {
+  const isBlinking = (p.phase % 7.6) > 7.25;
+  const effLid = Math.min(0.96, isBlinking ? 0.96 : p.lidDrop + p.nodDroop * 0.16);
+  [-1, 1].forEach((side, idx) => {
+    const ex = side * 33, r = 17;
+    ctx.save(); ctx.beginPath(); ctx.arc(ex, eyeY, r, 0, Math.PI * 2); ctx.fillStyle = "#fffdf6"; ctx.fill(); ctx.clip();
+    if (effLid < 0.90) { ctx.fillStyle = "#1d1b19"; ctx.beginPath(); ctx.arc(ex + p.eyeLookX, eyeY + p.eyeLookY + 1.5, p.pupilR, 0, Math.PI * 2); ctx.fill(); }
+    const lidY = eyeY - r + r * 2 * effLid;
+    ctx.fillStyle = "#ece5d5"; ctx.fillRect(ex - r - 2, eyeY - r - 2, r * 2 + 4, (lidY - (eyeY - r - 2)) + 2);
+    ctx.restore();
+    MB.strokeCleanPoly(ctx, MB.getCleanRoundedPts(ex - r, eyeY - r, r * 2, r * 2, r, 80 + idx, 0.85), { width: 3.8, overshoot: 2.2 });
+    MB.drawCleanInkLine(ctx, ex - r - 1, lidY, ex + r + 1, lidY + side * 1.2, { width: 3.8, amp: 0.7, overshoot: 2.2, seed: 85 + idx });
+    MB.drawCleanInkLine(ctx, ex - 11, eyeY + r + 4, ex + 11, eyeY + r + 4.3, { width: 1.85, color: "rgba(29,27,25,0.44)", amp: 0.55, overshoot: 1.4, seed: 88 + idx });
+    MB.drawCleanInkLine(ctx, ex - 8, eyeY + r + 8.5, ex + 8, eyeY + r + 8.2, { width: 1.35, color: "rgba(29,27,25,0.28)", amp: 0.5, overshoot: 1.1, seed: 90 + idx });
+    const browDy = p.browMode === "curious" ? (side === 1 ? -5 : -2) : (p.browMode === "empathetic" ? -3 * side : (p.browMode === "warm" ? -2 : 0));
+    MB.drawCleanInkLine(ctx, ex - 13, eyeY - r - 9 + browDy, ex + 13, eyeY - r - 10 - browDy * 0.5, { width: 3.8, amp: 0.8, overshoot: 1.8, seed: 92 + idx });
+    const wx0 = side * 54;
+    MB.drawCleanInkLine(ctx, wx0, eyeY + 18, wx0 + side * 16, eyeY + 15, { width: 2.0, color: "rgba(29,27,25,0.55)", amp: 0.5, overshoot: 1.2, seed: 95 + idx });
+    MB.drawCleanInkLine(ctx, wx0 - side * 2, eyeY + 25, wx0 + side * 15, eyeY + 26, { width: 2.0, color: "rgba(29,27,25,0.55)", amp: 0.5, overshoot: 1.2, seed: 98 + idx });
+  });
+  const ny = eyeY + 20, my = ny + 11, openAmt = p.mouthOpen;
+  ctx.fillStyle = "#1d1b19"; ctx.beginPath(); ctx.moveTo(-4.5, ny - 2); ctx.lineTo(4.5, ny - 2); ctx.lineTo(0, ny + 3.5); ctx.closePath(); ctx.fill();
+  ctx.save(); ctx.strokeStyle = "#1d1b19"; ctx.lineCap = "round";
+  if (openAmt < 0.14 || p.mouthShape === "closed") {
+    const lift = 3.8 + p.smile * 5; ctx.lineWidth = 3.8;
+    ctx.beginPath(); ctx.moveTo(0, ny + 3.5); ctx.lineTo(0, my - 1);
+    ctx.moveTo(-13, my - 1); ctx.quadraticCurveTo(-6.5, my + lift, 0, my - 1); ctx.quadraticCurveTo(6.5, my + lift, 13, my - 1); ctx.stroke();
+  } else if (p.mouthShape === "midEI") {
+    ctx.fillStyle = "#3b2422"; ctx.lineWidth = 3.6; ctx.beginPath(); ctx.ellipse(0, my + 4, 13 + openAmt * 3, 6 + openAmt * 3.5, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  } else {
+    const rx = 10.5 + openAmt * 3.5, ry = 7.5 + openAmt * 7.5;
+    ctx.fillStyle = "#3b2422"; ctx.lineWidth = 3.8; ctx.beginPath(); ctx.ellipse(0, my + 5, rx, ry, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    if (ry > 9) { ctx.fillStyle = "#e87a72"; ctx.beginPath(); ctx.ellipse(0, my + 5 + ry * 0.45, rx * 0.55, ry * 0.35, 0, 0, Math.PI); ctx.fill(); }
+  }
+  ctx.restore();
+};
+
+MB.drawLimbs = (ctx, bx, bw, bh, sit, sprawl, armPose, legPose, phase) => {
+  const baseTop = bh / 2 - 4, blend = Math.max(sit, sprawl);
+  [-1, 1].forEach((side, idx) => {
+    const lx = side * 36, dangleY = legPose === "fly_dangle" ? Math.sin(phase * 3.8 + idx * Math.PI) * 5 : 0;
+    const endX = MB.lerp(lx + side * 3, side * (52 + sprawl * 14), blend);
+    const endY = MB.lerp(baseTop + 44 + dangleY, baseTop + (14 - sprawl * 4), blend);
+    if (blend > 0.25) {
+      ctx.save(); ctx.strokeStyle = "#1d1b19"; ctx.lineWidth = 5.4; ctx.lineCap = "round";
+      ctx.beginPath(); ctx.moveTo(lx, baseTop); ctx.quadraticCurveTo(lx + side * 12, endY + 2, endX, endY); ctx.stroke(); ctx.restore();
+    } else {
+      MB.drawCleanInkLine(ctx, lx, baseTop, endX, endY, { width: 5.4, amp: 1.0, overshoot: 2.8, seed: 20 + idx });
+    }
+    MB.strokeCleanPoly(ctx, MB.getCleanRoundedPts(endX - 13, endY - 5, 26, 13, 6, 30 + idx, 0.85), { width: 4.2, fill: "#fffdf6", overshoot: 2.2 });
+  });
+  const shY = -bh / 2 + bh * 0.50, wave = Math.sin(phase * 1.2) * 4.2;
+  let lx1 = bx - 22, ly1 = shY + 44 + wave, rx1 = bx + bw + 22, ry1 = shY + 44 - wave;
+  if (armPose === "prop_chin") { lx1 = -14; ly1 = shY - 16; }
+  else if (armPose === "fly_gentle") { lx1 = bx - 24; ly1 = shY + 26 + wave; rx1 = bx + bw + 24; ry1 = shY + 26 - wave; }
+  else if (armPose === "heavy_droop") { lx1 = bx - 18; ly1 = shY + 56; rx1 = bx + bw + 18; ry1 = shY + 56; }
+  else if (armPose === "salute_weak") { lx1 = bx - 10; ly1 = shY - 18; }
+  MB.drawCleanInkLine(ctx, bx + 3, shY, lx1, ly1, { width: 5, amp: 1.1, overshoot: 2.2, seed: 130 });
+  MB.strokeCleanPoly(ctx, MB.getCleanRoundedPts(lx1 - 7, ly1 - 5, 14, 14, 7, 131, 0.9), { width: 3.8, fill: "#fffdf6", overshoot: 1.8 });
+  MB.drawCleanInkLine(ctx, bx + bw - 3, shY, rx1, ry1, { width: 5, amp: 1.1, overshoot: 2.2, seed: 140 });
+  MB.strokeCleanPoly(ctx, MB.getCleanRoundedPts(rx1 - 7, ry1 - 5, 14, 14, 7, 141, 0.9), { width: 3.8, fill: "#fffdf6", overshoot: 1.8 });
+};
+
+```
+
+## master-base/js/core.js
+
+```
+(() => {
+  const canvas = document.getElementById("stage");
+  const ctx = canvas.getContext("2d");
+  const W = 540, H = 960;
+
+  if (window.__MASTERBASE_HEADLESS__) {
+    const pc = document.getElementById("previewControls");
+    if (pc) pc.style.display = "none";
+  }
+
+  let REGISTRY = { ...MB.DEFAULT_REGISTRY };
+  const state = { voDurationSec: 10, cues: [], dirs: [], words: [], env: [], subtitleMode: "clean_srt" };
+  const sp = {
+    x: new MB.Spring(254), y: new MB.Spring(542), tilt: new MB.Spring(0.02), slouch: new MB.Spring(8),
+    sit: new MB.Spring(0), sprawl: new MB.Spring(0), fly: new MB.Spring(0),
+    wingAng: new MB.Spring(0.22), wingDroop: new MB.Spring(0.1),
+    lid: new MB.Spring(0.75), pupil: new MB.Spring(4.5), lx: new MB.Spring(0), ly: new MB.Spring(2.4),
+    ear: new MB.Spring(0.2), smile: new MB.Spring(0.35)
+  };
+  let curBg = [245, 224, 152], cam = { zoom: 1, panX: 0, panY: 0, tilt: 0 };
+
+  window.getTotalFrames = (fps = 30) => Math.round(Number(state.voDurationSec || 10) * fps);
+
+  window.validateSyncIntegrity = () => {
+    const errors = [];
+    if (!(state.voDurationSec > 0)) errors.push("voDurationSec invalid");
+    if (!state.cues.length) errors.push("SRT kosong");
+    state.cues.forEach((c, i) => {
+      if (c.end <= c.start) errors.push(`Cue #${c.index} durasi <= 0`);
+      if (i > 0 && c.start + 0.001 < state.cues[i - 1].end) errors.push(`Cue #${c.index} overlap`);
+      if (/[A-Z.,?!:;]/.test(c.text)) errors.push(`Cue #${c.index} ada huruf besar/tanda baca`);
+    });
+    if (state.cues.length && state.cues[state.cues.length - 1].end > state.voDurationSec + 0.05) errors.push("Cue akhir lewat VO");
+    return { ok: errors.length === 0, errors };
+  };
+
+  window.initEpisode = bundle => {
+    if (bundle.assetsRegistry?.poses) {
+      REGISTRY = {
+        poses: { ...MB.DEFAULT_REGISTRY.poses, ...bundle.assetsRegistry.poses },
+        shots: { ...MB.DEFAULT_REGISTRY.shots, ...(bundle.assetsRegistry.shots || {}) },
+        props: { ...MB.DEFAULT_REGISTRY.props, ...(bundle.assetsRegistry.props || {}) }
+      };
+    }
+    state.voDurationSec = Number(bundle.voDurationSec || 10);
+    state.dirs = MB.parseDirs(bundle.script);
+    state.words = (bundle.words || []).map(w => Object.freeze({ word: MB.cleanText(w.word), start: +w.start, end: +w.end }));
+    state.env = bundle.audioEnvelope || [];
+    state.subtitleMode = bundle.subtitleMode || "clean_srt";
+    const hdr = document.getElementById("headerTitle");
+    if (hdr && bundle.episodeNum) hdr.textContent = `battery1persen · #${bundle.episodeNum} ${bundle.episodeTitle || ""}`.trim();
+    const rawCues = MB.parseSrt(bundle.srt);
+    state.cues = rawCues.map((c, i) => {
+      const d = state.dirs[Math.min(state.dirs.length - 1, Math.floor((i / Math.max(1, rawCues.length)) * state.dirs.length))];
+      return Object.freeze({ ...c, ...d });
+    });
+    return window.validateSyncIntegrity();
+  };
+
+  window.renderFrameAt = (frameIdx, fps = 30) => {
+    const dt = 1 / fps, tAudio = frameIdx * dt;
+    const activeCue = state.cues.find(c => tAudio >= c.start && tAudio <= c.end) || null;
+    const refCue = activeCue || [...state.cues].reverse().find(c => tAudio >= c.start) || state.cues[0] || { pose: "bungkuk_lelah", shot: "medium_follow", prop: "none", bg: [245, 224, 152] };
+
+    for (let c = 0; c < 3; c++) curBg[c] = MB.lerp(curBg[c], refCue.bg[c], 0.08);
+    ctx.fillStyle = `rgb(${Math.round(curBg[0])},${Math.round(curBg[1])},${Math.round(curBg[2])})`;
+    ctx.fillRect(0, 0, W, H);
+
+    const p = REGISTRY.poses[refCue.pose] || Object.values(REGISTRY.poses)[0];
+    const env = state.env[frameIdx] || { open: 0, shape: "closed" };
+    const nod = MB.computeMicroSleepNod(tAudio, p.nodAmp ?? 1.0, Boolean(activeCue) && env.open >= 0.14);
+    const ph = tAudio * 2.05, br = Math.sin(ph);
+    const ex = p.motion === "waddle" ? Math.sin(ph * 2.1) * 14 : (p.motion === "sway" ? Math.sin(ph * 1.7) * 8 : 0);
+    const ey = p.motion === "waddle" ? -Math.abs(Math.cos(ph * 2.1)) * 5 : (p.motion === "hover" ? Math.sin(ph * 1.45) * 5 : br * 2.2);
+
+    const cx = sp.x.step(254 + ex, dt);
+    const cy = sp.y.step(542 + (p.yOffset || 0) + ey + nod.droop * 6.5 - nod.snap * 2.5, dt);
+    const tilt = sp.tilt.step((p.tilt || 0) + br * 0.012 + nod.droop * 0.075 - nod.snap * 0.03, dt);
+    const slouch = sp.slouch.step((p.slouchH || 8) + nod.droop * 5, dt);
+    const sit = sp.sit.step(p.sitBlend || 0, dt), sprawl = sp.sprawl.step(p.sprawlBlend || 0, dt), fly = sp.fly.step(p.flyHeight || 0, dt);
+    const wingAng = sp.wingAng.step((p.wingAngle ?? 0.22) + br * 0.04, dt), wingDroop = sp.wingDroop.step(p.wingDroop ?? 0.1, dt);
+    const lid = sp.lid.step(p.lidDrop ?? 0.74, dt), pupilR = sp.pupil.step(p.pupilR ?? 4.5, dt);
+    const lookX = sp.lx.step(p.eyeLookX ?? 0, dt), lookY = sp.ly.step(p.eyeLookY ?? 2.4, dt);
+    const ear = sp.ear.step((p.earDroop ?? 0.2) + nod.droop * 0.14, dt), smile = sp.smile.step(p.smile ?? 0.35, dt);
+
+    const s = REGISTRY.shots[refCue.shot] || REGISTRY.shots.medium_follow;
+    const headY = cy - (230 - slouch) * 0.16;
+    const ax = (s.anchor === "head" || s.anchor === "floor" || s.anchor === "body") ? cx : 254;
+    const ay = s.anchor === "head" ? headY : (s.anchor === "floor" ? 640 : (s.anchor === "body" ? cy : 540));
+    const prog = activeCue ? Math.max(0, Math.min(1, (tAudio - activeCue.start) / Math.max(0.2, activeCue.end - activeCue.start))) : 0;
+
+    cam.zoom = MB.lerp(cam.zoom, (s.zoom || 1) + (s.dolly || 0) * prog, 0.08);
+    cam.panX = MB.lerp(cam.panX, (s.panX || 0) + (254 - ax) * (s.anchor === "head" ? 0.5 : 0), 0.08);
+    cam.panY = MB.lerp(cam.panY, s.anchor === "head" ? Math.max(s.panY || 0, 560 - headY) : (s.panY || 0), 0.08);
+    cam.tilt = MB.lerp(cam.tilt, Math.sin(ph * 0.6) * (s.tiltAmp || 0), 0.06);
+
+    ctx.save();
+    ctx.translate(ax + cam.panX, ay + cam.panY); ctx.rotate(cam.tilt); ctx.scale(cam.zoom, cam.zoom); ctx.translate(-ax, -ay);
+
+    const groundY = 708, shadowScale = Math.max(0.55, 1 - fly / 160);
+    ctx.fillStyle = `rgba(29,27,25,${(0.14 * shadowScale).toFixed(3)})`;
+    ctx.beginPath(); ctx.ellipse(cx, groundY, 96 * (1 + sprawl * 0.3) * shadowScale, 15 * shadowScale, 0, 0, Math.PI * 2); ctx.fill();
+    MB.drawCleanInkLine(ctx, cx - 98 * shadowScale, groundY + 1, cx + 104 * shadowScale, groundY, { width: 3.3, color: `rgba(29,27,25,${(0.52 * shadowScale).toFixed(3)})`, amp: 1.15, overshoot: 4.0, seed: 91 });
+    ctx.font = '15px "Patrick Hand", cursive'; ctx.fillStyle = "rgba(29,27,25,0.42)"; ctx.textAlign = "center"; ctx.fillText("@jadikancerita", 254, 754);
+
+    const bw = 152 + sprawl * 10, bh = 230 - slouch, bx = -bw / 2, by = -bh / 2;
+    ctx.save(); ctx.translate(cx, cy); ctx.rotate(tilt);
+
+    MB.drawWings(ctx, bx, bw, by + bh * 0.43, wingAng, wingDroop, refCue.pose === "ngambang_pasrah");
+    MB.drawTail(ctx, bx + bw - 8, by + bh * 0.78, p.tailPose || "lazy", ph);
+    MB.drawEarsAndCap(ctx, by, ear);
+
+    MB.strokeCleanPoly(ctx, MB.getCleanRoundedPts(bx, by, bw, bh, 26, 14, 1.05), { width: 5.4, fill: "#fffdf6", overshoot: 4.5 });
+    MB.strokeCleanPoly(ctx, MB.getCleanRoundedPts(bx + 1.6, by + 1.6, bw - 3.2, bh - 3.2, 25, 29, 1.55), { width: 1.85, color: "rgba(29,27,25,0.36)", overshoot: 3.2 });
+
+    const barX = bx + 14, barY = by + bh - 35, barW = bw - 28, pulse = 0.56 + 0.30 * Math.sin(ph * 1.2);
+    ctx.fillStyle = `rgba(222,72,62,${pulse.toFixed(2)})`; ctx.beginPath(); ctx.roundRect(barX, barY, barW, 22, 8); ctx.fill();
+    MB.drawCleanInkLine(ctx, barX + 2, barY - 4, barX + barW - 2, barY - 4, { width: 2.1, color: "rgba(29,27,25,0.42)", amp: 0.6, overshoot: 1.6, seed: 48 });
+    ctx.font = 'bold 24px "Patrick Hand", cursive'; ctx.fillStyle = `rgba(185,42,35,${pulse.toFixed(2)})`; ctx.textAlign = "center"; ctx.textBaseline = "bottom"; ctx.fillText("1%", 0, barY - 5);
+
+    MB.drawFace(ctx, by + bh * 0.36, { lidDrop: lid, pupilR, eyeLookX: lookX, eyeLookY: lookY, browMode: p.browMode || "sleepy", smile, mouthOpen: env.open, mouthShape: env.shape, phase: ph, nodDroop: nod.droop });
+    MB.drawLimbs(ctx, bx, bw, bh, sit, sprawl, p.armPose || "droop", p.legPose || "stand", ph);
+    ctx.restore();
+
+    MB.drawProps(ctx, REGISTRY, refCue.prop || "none", { stage: { x: 0, y: 0 }, ground: { x: cx, y: groundY }, body: { x: cx, y: cy }, head: { x: cx, y: headY } });
+    ctx.restore();
+
+    MB.drawSubtitle(ctx, activeCue, state.words, tAudio, state.subtitleMode);
+  };
+
+  if (!window.__MASTERBASE_HEADLESS__) {
+    window.initEpisode({
+      episodeNum: "014", episodeTitle: "Pratinjau Modular", voDurationSec: 6.0,
+      script: '[POSE: bungkuk_lelah] [SHOT: medium_follow] [PROP: none] [BG: warm_cream]\n"daya tinggal satu persen"',
+      srt: "1\n00:00:00,200 --> 00:00:03,800\ndaya tinggal satu persen\n"
+    });
+    let simFrame = 0, playing = false, timer = null;
+    window.renderFrameAt(0, 30);
+    document.getElementById("btnSim")?.addEventListener("click", () => {
+      playing = !playing;
+      document.getElementById("btnSim").textContent = playing ? "⏸ Pause" : "▶ Test Simulasi";
+      if (playing) timer = setInterval(() => { simFrame = (simFrame + 1) % 180; window.renderFrameAt(simFrame, 30); }, 1000 / 30);
+      else clearInterval(timer);
+    });
+    document.getElementById("btnReset")?.addEventListener("click", () => { simFrame = 0; window.renderFrameAt(0, 30); });
+  }
+})();
+
+```
+
+## master-base/js/parser.js
+
+```
+window.MB = window.MB || {};
+
+MB.BG_PALETTES = {
+  warm_cream: [245, 224, 152],
+  warm_gold: [247, 220, 111],
+  lavender_night: [212, 198, 228],
+  soft_mint: [186, 224, 202],
+  peach_afternoon: [242, 204, 165],
+  sage_morning: [212, 228, 188]
+};
+
+MB.DEFAULT_REGISTRY = {
+  poses: {
+    bungkuk_lelah: { yOffset: 13, tilt: 0.075, slouchH: 20, sitBlend: 0, sprawlBlend: 0, flyHeight: 0, wingAngle: 0.08, wingDroop: 0.44, lidDrop: 0.80, pupilR: 4.4, eyeLookX: 0, eyeLookY: 3.0, earDroop: 0.48, smile: 0.28, browMode: "empathetic", armPose: "heavy_droop", legPose: "stand", tailPose: "drag_ground", nodAmp: 1.35 },
+    berdiri: { yOffset: 0, tilt: 0.0, slouchH: 0, sitBlend: 0, sprawlBlend: 0, flyHeight: 0, wingAngle: 0.22, wingDroop: 0.0, lidDrop: 0.72, pupilR: 4.6, eyeLookX: 0, eyeLookY: 2.0, earDroop: 0.15, smile: 0.45, browMode: "sleepy", armPose: "droop", legPose: "stand", tailPose: "lazy", nodAmp: 1.0 }
+  },
+  shots: { medium_follow: { zoom: 1.04, anchor: "body", panX: 0, panY: 0, tiltAmp: 0.006, dolly: 0.02 } },
+  props: { none: [] }
+};
+
+MB.cleanText = r => String(r || "").toLowerCase().replace(/[-–—]/g, " ").replace(/[^a-z0-9\s]/g, "").replace(/\s+/g, " ").trim();
+
+MB.parseTs = ts => {
+  const m = String(ts || "").trim().match(/^(\d{2}):(\d{2}):(\d{2})[,.](\d{3})$/);
+  return m ? (+m[1] * 3600 + +m[2] * 60 + +m[3] + +m[4] / 1000) : 0;
+};
+
+MB.parseSrt = srtText => {
+  return String(srtText || "").trim().split(/\r?\n\s*\r?\n/).map((b, idx) => {
+    const lines = b.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+    const tm = lines[1] && lines[1].match(/^(\d{2}:\d{2}:\d{2}[,.]\d{3})\s*-->\s*(\d{2}:\d{2}:\d{2}[,.]\d{3})/);
+    if (!tm) return null;
+    return Object.freeze({
+      index: idx + 1,
+      start: +MB.parseTs(tm[1]).toFixed(3),
+      end: +MB.parseTs(tm[2]).toFixed(3),
+      text: MB.cleanText(lines.slice(2).join(" "))
+    });
+  }).filter(Boolean);
+};
+
+MB.parseDirs = mdText => {
+  let pose = "bungkuk_lelah", shot = "medium_follow", prop = "none", bg = MB.BG_PALETTES.warm_cream;
+  const out = [];
+  for (const raw of String(mdText || "").split(/\r?\n/)) {
+    const l = raw.trim();
+    if (!l) continue;
+    const pm = l.match(/\[POSE:\s*([a-z0-9_]+)\]/i); if (pm) pose = pm[1].toLowerCase();
+    const sm = l.match(/\[SHOT:\s*([a-z0-9_]+)\]/i); if (sm) shot = sm[1].toLowerCase();
+    const prm = l.match(/\[PROP:\s*([a-z0-9_]+)\]/i); if (prm) prop = prm[1].toLowerCase();
+    const bm = l.match(/\[BG:\s*([a-z0-9_]+)\]/i); if (bm && MB.BG_PALETTES[bm[1].toLowerCase()]) bg = MB.BG_PALETTES[bm[1].toLowerCase()];
+    const noTags = l.replace(/\[[^\]]+\]/g, " ");
+    for (const qm of noTags.matchAll(/"([^"]+)"/g)) if (qm[1].trim()) out.push({ pose, shot, prop, bg });
+  }
+  return out.length ? out : [{ pose, shot, prop, bg }];
+};
+
+```
+
+## master-base/js/stage.js
+
+```
+window.MB = window.MB || {};
+
+MB.computeMicroSleepNod = (tAudio, nodAmp = 1.0, isSpeaking = false) => {
+  const period = 5.2, local = tAudio % period, scale = (isSpeaking ? 0.35 : 1.0) * nodAmp;
+  if (local < 3.6) return { droop: 0, snap: 0 };
+  if (local < 4.25) { const u = (local - 3.6) / 0.65; return { droop: u * u * (3 - 2 * u) * scale, snap: 0 }; }
+  if (local < 4.48) { const u = (local - 4.25) / 0.23; return { droop: (1 - u) * scale, snap: Math.sin(u * Math.PI) * 0.35 * scale }; }
+  return { droop: 0, snap: 0 };
+};
+
+MB.drawProps = (ctx, registry, propKey, anchors) => {
+  const items = registry.props[propKey];
+  if (!Array.isArray(items)) return;
+  ctx.save(); ctx.strokeStyle = "#1d1b19"; ctx.lineCap = "round"; ctx.lineJoin = "round";
+  items.forEach((it, idx) => {
+    const o = anchors[it.anchor || "stage"] || { x: 0, y: 0 }, w = it.width || 2.8;
+    if (it.type === "rect") {
+      MB.strokeCleanPoly(ctx, MB.getCleanRoundedPts(o.x + (it.x || 0), o.y + (it.y || 0), it.w || 20, it.h || 20, it.r || 4, 300 + idx, 0.9), { width: w, fill: it.fill || null, overshoot: 2.8 });
+    } else if (it.type === "circle") {
+      ctx.lineWidth = w; ctx.beginPath(); ctx.arc(o.x + (it.x || 0), o.y + (it.y || 0), it.r || 12, 0, Math.PI * 2);
+      if (it.fill) { ctx.fillStyle = it.fill; ctx.fill(); } ctx.stroke();
+    } else if (it.type === "arc") {
+      ctx.lineWidth = w; ctx.beginPath(); ctx.arc(o.x + (it.x || 0), o.y + (it.y || 0), it.r || 30, it.a0 ?? Math.PI, it.a1 ?? 0);
+      if (it.fill) { ctx.fillStyle = it.fill; ctx.fill(); } ctx.stroke();
+    } else if (it.type === "line") {
+      MB.drawCleanInkLine(ctx, o.x + (it.x1 || 0), o.y + (it.y1 || 0), o.x + (it.x2 || 0), o.y + (it.y2 || 0), { width: w, amp: 0.9, overshoot: 3.0, seed: 340 + idx });
+    }
+  });
+  ctx.restore();
+};
+
+MB.drawSubtitle = (ctx, activeCue, words, tAudio, subtitleMode) => {
+  if (!activeCue?.text) return;
+  ctx.save();
+  ctx.font = 'bold 38px "Patrick Hand", cursive';
+  ctx.textBaseline = "middle";
+  const tokens = activeCue.text.split(" ");
+  const lines = [];
+  let cur = [];
+  for (const tok of tokens) {
+    const cand = [...cur, tok].join(" ");
+    if (ctx.measureText(cand).width > 400 && cur.length) { lines.push(cur); cur = [tok]; }
+    else cur.push(tok);
+  }
+  if (cur.length) lines.push(cur);
+
+  const activeWord = subtitleMode === "word_pill"
+    ? words.find(w => tAudio >= w.start - 0.01 && tAudio <= w.end + 0.02)?.word
+    : null;
+
+  const startY = 188 - ((lines.length - 1) * 44) / 2;
+  lines.forEach((lineTokens, row) => {
+    const lineStr = lineTokens.join(" ");
+    let cursorX = 250 - ctx.measureText(lineStr).width / 2;
+    const y = startY + row * 44;
+    lineTokens.forEach((tok, i) => {
+      const wWidth = ctx.measureText(tok).width;
+      if (activeWord && tok === activeWord) {
+        ctx.fillStyle = "#ffe600";
+        ctx.beginPath();
+        ctx.roundRect(cursorX - 6, y - 20, wWidth + 12, 38, 9);
+        ctx.fill();
+      }
+      ctx.fillStyle = "#1d1b19";
+      ctx.textAlign = "left";
+      ctx.fillText(tok, cursorX, y);
+      cursorX += wWidth + (i < lineTokens.length - 1 ? ctx.measureText(" ").width : 0);
+    });
+  });
+  ctx.restore();
+};
+
+```
+
+## pipeline/1_generate_script_vo.py
+
+```
+import time
+import argparse
+import glob
+import json
+import math
+import os
+import re
+import subprocess
+import sys
+import traceback
+import wave
+import numpy as np
+
+VALID_POSES = {
+    "bungkuk_lelah",
+    "ngesot_malas",
+    "tepar_kasur",
+    "kluntrak_kluntruk",
+    "ngambang_pasrah",
+    "babu_pasrah",
+    "melotot_atap",
+    "mikir_keras",
+    "ngakak_tertahan",
+    "tatap_layar",
+    "duduk_santai",
+    "duduk_tenang",
+    "duduk_makan",
+    "duduk_warung",
+    "menoleh",
+    "angguk_hangat",
+}
+
+VALID_SHOTS = {
+    "establishing_wide",
+    "medium",
+    "closeup_face",
+    "punchline_snap",
+    "low_floor",
+    "dolly_tilt",
+}
+
+VALID_BGS = {
+    "warm_cream",
+    "warm_gold",
+    "lavender_night",
+    "soft_mint",
+    "peach_afternoon",
+    "sage_morning",
+}
+
+VALID_EXPRS = {"neutral", "shocked", "deadpan", "smug", "sad", "panic", "sleepy_heavy"}
+VALID_PROPS = {
+    "none",
+    "hp_scroll",
+    "hujan_jendela",
+    "kopi_panas",
+    "bantal_selimut",
+    "jam_dinding",
+    "komen_melayang",
+    "charger_colokan",
+    "kipas_angin",
+    "galon_kosong",
+    "mie_instan",
+    "laptop_kerja",
+}
+
+POSE_ALIASES = {
+    "meleleh_lantai": "tepar_kasur",
+    "berdiri": "duduk_santai",
+    "berdiri_ayun": "kluntrak_kluntruk",
+    "terbang": "ngambang_pasrah",
+    "terbang_pelan": "ngambang_pasrah",
+    "terbang_cepat": "ngambang_pasrah",
+    "terbang_apung": "ngambang_pasrah",
+}
+
+SHOT_ALIASES = {
+    "medium_follow": "medium",
+    "closeup_deadpan": "closeup_face",
+    "overthink_dutch": "dolly_tilt",
+    "low_floor_melt": "low_floor",
+}
+
+GEMINI_SYSTEM_PROMPT = """Kamu adalah penulis naskah serial animasi vertikal "battery1persen".
+TUGAS: Hasilkan HANYA teks naskah (script.md) sesuai kontrak ketat di bawah.
+DILARANG membuat HTML, CSS, SVG, gambar, kode canvas, JSON, atau timestamp SRT.
+
+FORMAT WAJIB:
+SEGMENT N — JUDUL
+[POSE: x] [SHOT: x] [BG: x] [PROP: x]
+"satu kalimat dialog"
+[PAUSE: Short] / [INHALE: ...] / [EXHALE: ...] / [CHUCKLE: ...] (opsional)
+
+ENUM TERTUTUP (DILARANG menggunakan nilai di luar daftar ini):
+- POSE: bungkuk_lelah, ngesot_malas, tepar_kasur, kluntrak_kluntruk, ngambang_pasrah, babu_pasrah, melotot_atap, mikir_keras, ngakak_tertahan, tatap_layar, duduk_santai, duduk_tenang, duduk_makan, duduk_warung, menoleh, angguk_hangat
+- SHOT: establishing_wide, medium, closeup_face, punchline_snap, low_floor, dolly_tilt
+- BG: warm_cream, warm_gold, lavender_night, soft_mint, peach_afternoon, sage_morning
+- PROP: none, hp_scroll, hujan_jendela, kopi_panas, bantal_selimut, jam_dinding, komen_melayang
+
+ATURAN GAYA & STRUKTUR:
+1. Gaya narasi: deadpan, kering, bahasa Indonesia santai, satu ide per kalimat.
+2. Setiap dialog WAJIB diapit tanda kutip ganda ("...") dan hanya berisi satu kalimat pendek.
+3. Setiap baris dialog WAJIB didahului baris directive lengkap [POSE: ...] [SHOT: ...] [BG: ...] [PROP: ...].
+4. Dalam satu SEGMENT yang sama, nilai [BG: ...] WAJIB konsisten di semua baris dialog segmen tersebut.
+5. Buat 4 segmen (total 6-10 baris dialog, durasi baca sekitar 18-28 detik).
+6. Keluarkan naskah mentah saja tanpa blok markdown ```."""
+
+
+def normalize_external_script(raw_text: str) -> str:
+    out_lines: list[str] = []
+    expanded = re.sub(r'\s+(?=\[(?:POSE|EMOTION|DELIVERY|PACE|PITCH|INTENSITY|PAUSE|INHALE|EXHALE|CHUCKLE|MURMUR|SIGH|SNEEZE))|(?<=\])\s+(?=")', '\n', raw_text)
+    for raw_line in expanded.splitlines():
+        line = raw_line.strip()
+        if not line:
+            continue
+        if line.upper().startswith("VOICE CHARACTER:"):
+            continue
+        if re.match(
+            r"^(\[(EMOTION|DELIVERY|PACE|PITCH|INTENSITY):[^\]]+\]\s*)+$",
+            line,
+            re.IGNORECASE,
+        ):
+            continue
+        dir_m = re.match(
+            r"^\[POSE:\s*([a-z0-9_]+)\](?:\s*\[EXPR:\s*([a-z0-9_]+)\])?\s*\[SHOT:\s*([a-z0-9_]+)\]\s*\[BG:\s*([a-z0-9_]+)\]\s*\[PROP:\s*([a-z0-9_]+)\]$",
+            line,
+            re.IGNORECASE,
+        )
+        if dir_m:
+            pose, expr, shot, bg, prop = [(g.lower() if g else '') for g in dir_m.groups()]
+            pose = POSE_ALIASES.get(pose, pose)
+            shot = SHOT_ALIASES.get(shot, shot)
+            ex_part = f" [EXPR: {expr}]" if expr else ""
+            out_lines.append(f"[POSE: {pose}]{ex_part} [SHOT: {shot}] [BG: {bg}] [PROP: {prop}]")
+            continue
+        out_lines.append(line)
+    return "\n".join(out_lines)
+
+
+def extract_title_from_script(script_text: str, fallback_title: str) -> str:
+    m = re.search(r"^#\s*EPISODE\s*\d+\s*[—–-]\s*(.+)$", script_text, re.IGNORECASE | re.MULTILINE)
+    if m and m.group(1).strip():
+        return m.group(1).strip()
+    return fallback_title
+
+
+def validate_script_contract(script_text: str) -> list[str]:
+    errors: list[str] = []
+    lines = [l.strip() for l in script_text.splitlines() if l.strip()]
+    if not lines:
+        return ["script.md kosong."]
+
+    cur_seg = None
+    seg_bg: dict[str, str] = {}
+    pending_dir = None
+    dialog_count = 0
+
+    for idx, line in enumerate(lines, start=1):
+        if line.startswith("#"):
+            continue
+        seg_m = re.match(r"^SEGMENT\s+(\d+)\s*[—–-]\s*.+$", line, re.IGNORECASE)
+        if seg_m:
+            cur_seg = seg_m.group(1)
+            continue
+
+        if re.match(
+            r"^\[(PAUSE|INHALE|EXHALE|CHUCKLE|MURMUR|SIGH|SNEEZE)(?::[^\]]+)?\]$",
+            line,
+            re.IGNORECASE,
+        ):
+            continue
+
+        dir_m = re.match(
+            r"^\[POSE:\s*([a-z0-9_]+)\](?:\s*\[EXPR:\s*([a-z0-9_]+)\])?\s*\[SHOT:\s*([a-z0-9_]+)\]\s*\[BG:\s*([a-z0-9_]+)\]\s*\[PROP:\s*([a-z0-9_]+)\]$",
+            line,
+            re.IGNORECASE,
+        )
+        if dir_m:
+            pose, expr, shot, bg, prop = [(g.lower() if g else '') for g in dir_m.groups()]
+            if expr and expr not in VALID_EXPRS:
+                errors.append(f"Baris {idx}: EXPR tidak valid '{expr}'.")
+            if pose not in VALID_POSES:
+                errors.append(f"Baris {idx}: POSE tidak valid '{pose}'.")
+            if shot not in VALID_SHOTS:
+                errors.append(f"Baris {idx}: SHOT tidak valid '{shot}'.")
+            if bg not in VALID_BGS:
+                errors.append(f"Baris {idx}: BG tidak valid '{bg}'.")
+            if prop not in VALID_PROPS:
+                errors.append(f"Baris {idx}: PROP tidak valid '{prop}'.")
+            if cur_seg is not None:
+                if cur_seg in seg_bg and seg_bg[cur_seg] != bg:
+                    errors.append(
+                        f"Baris {idx}: BG '{bg}' tidak konsisten dalam SEGMENT {cur_seg} "
+                        f"(seharusnya '{seg_bg[cur_seg]}')."
+                    )
+                seg_bg[cur_seg] = bg
+            pending_dir = (pose, shot, bg, prop)
+            continue
+
+        if line.startswith('"') and line.endswith('"') and len(line) > 2:
+            if pending_dir is None:
+                errors.append(f"Baris {idx}: Dialog tanpa directive [POSE][SHOT][BG][PROP] sebelumnya.")
+            dialog_count += 1
+            pending_dir = None
+            continue
+
+        errors.append(f"Baris {idx}: Format tidak sesuai kontrak -> {line[:80]}")
+
+    if dialog_count == 0:
+        errors.append("Tidak ditemukan baris dialog valid di script.md.")
+    return errors
+
+
+def discover_text_models(client) -> list[str]:
+    found: list[str] = []
+    try:
+        for m in client.models.list():
+            name = (getattr(m, "name", "") or "").removeprefix("models/")
+            if not name:
+                continue
+            low = name.lower()
+            if "gemini" in low and "flash" in low and "tts" not in low and "image" not in low:
+                found.append(name)
+    except Exception:
+        pass
+    return found
+
+
+def generate_script_with_gemini(topic: str, ep_num: str) -> str:
+    api_key = os.environ.get("GEMINI_API_KEY", "").strip()
+    if not api_key:
+        raise RuntimeError("GEMINI_API_KEY belum diatur.")
+    from google import genai
+    from google.genai import types
+    client = genai.Client(api_key=api_key)
+    models = ["gemini-2.5-flash", "gemini-2.5-flash-lite"]
+    prompt = f"Buat naskah Episode #{ep_num} dengan topik: {topic}"
+    last_errors = []
+    for attempt in range(3):
+        msg = prompt if not last_errors else prompt + "\n\nPERBAIKI:\n- " + "\n- ".join(last_errors)
+        resp = None
+        last_err = None
+        for idx, m_name in enumerate(models):
+            try:
+                resp = client.models.generate_content(
+                    model=m_name,
+                    contents=msg,
+                    config=types.GenerateContentConfig(system_instruction=GEMINI_SYSTEM_PROMPT, temperature=0.65),
+                )
+                break
+            except Exception as exc:
+                last_err = exc
+                if any(k in str(exc) for k in ("503", "UNAVAILABLE", "429", "RESOURCE_EXHAUSTED", "404", "NOT_FOUND")):
+                    time.sleep(4 * (idx + 1))
+                    continue
+                raise
+        if resp is None:
+            raise RuntimeError(f"Semua model Gemini gagal: {last_err}")
+        cand = re.sub(r"^```[a-zA-Z]*\n|\n```$", "", (resp.text or "").strip()).strip()
+        last_errors = validate_script_contract(cand)
+        if not last_errors:
+            return cand
+    raise RuntimeError(f"Validasi kontrak gagal: {last_errors}")
+
+def resolve_riko_vo_source(vo_arg: str, outdir: str) -> str:
+    if vo_arg and os.path.isfile(vo_arg):
+        return vo_arg
+
+    for cand in sorted(glob.glob(os.path.join(outdir, "input_vo.*"))):
+        if os.path.isfile(cand):
+            return cand
+
+    vo_wav = os.path.join(outdir, "vo.wav")
+    if os.path.isfile(vo_wav):
+        return vo_wav
+
+    return ""
+
+
+def compute_exact_wav_duration_and_envelope(wav_path: str, fps: int = 30) -> tuple[float, list[dict]]:
+    with wave.open(wav_path, "rb") as wf:
+        sr = wf.getframerate()
+        n_channels = wf.getnchannels()
+        sampwidth = wf.getsampwidth()
+        n_frames = wf.getnframes()
+        raw = wf.readframes(n_frames)
+
+    if sampwidth != 2:
+        raise RuntimeError(f"Format WAV harus 16-bit PCM (sampwidth={sampwidth}).")
+
+    samples = np.frombuffer(raw, dtype=np.int16).astype(np.float32) / 32768.0
+    if n_channels > 1:
+        samples = samples.reshape(-1, n_channels).mean(axis=1)
+
+    exact_dur = round(len(samples) / float(sr), 3)
+    total_frames = round(exact_dur * fps)
+    samples_per_frame = max(1, int(math.floor(sr / fps)))
+    env_arr = []
+
+    for f in range(total_frames):
+        s0 = f * samples_per_frame
+        s1 = min(len(samples), s0 + samples_per_frame)
+        if s1 <= s0:
+            env_arr.append({"energy": 0.0, "highRatio": 0.0})
+            continue
+        seg = samples[s0:s1]
+        rms = float(np.sqrt(np.mean(seg * seg)))
+        if len(seg) > 1:
+            crossings = int(
+                np.sum(((seg[:-1] >= 0) & (seg[1:] < 0)) | ((seg[:-1] < 0) & (seg[1:] >= 0)))
+            )
+        else:
+            crossings = 0
+        zcr_rate = crossings / float(len(seg))
+        env_arr.append(
+            {
+                "energy": round(min(1.0, rms * 4.2), 4),
+                "highRatio": round(min(1.0, zcr_rate * 3.0), 4),
+            }
+        )
+
+    return exact_dur, env_arr
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--episode", required=True)
+    ap.add_argument("--topic", default="hujan deras lupa angkat jemuran")
+    ap.add_argument("--script-file", default="")
+    ap.add_argument("--vo-file", default="")
+    ap.add_argument("--outdir", required=True)
+    ap.add_argument("--fps", type=int, default=30)
+    args = ap.parse_args()
+
+    os.makedirs(args.outdir, exist_ok=True)
+    script_out = os.path.join(args.outdir, "script.md")
+    vo_out = os.path.join(args.outdir, "vo.wav")
+    env_out = os.path.join(args.outdir, "audio_envelope.json")
+    meta_out = os.path.join(args.outdir, "meta.json")
+
+    try:
+        # 1. Naskah: prioritas --script-file -> input_script.md -> script.md -> generate Gemini
+        fallback_in = os.path.join(args.outdir, "input_script.md")
+        if args.script_file and os.path.isfile(args.script_file):
+            raw_script = open(args.script_file, encoding="utf-8").read().strip()
+            script_text = normalize_external_script(raw_script)
+            errs = validate_script_contract(script_text)
+            if errs:
+                raise RuntimeError(f"script-file eksternal melanggar kontrak enum: {errs}")
+        elif os.path.isfile(fallback_in):
+            raw_script = open(fallback_in, encoding="utf-8").read().strip()
+            script_text = normalize_external_script(raw_script)
+            errs = validate_script_contract(script_text)
+            if errs:
+                raise RuntimeError(f"input_script.md melanggar kontrak enum: {errs}")
+        elif os.path.isfile(script_out):
+            script_text = normalize_external_script(open(script_out, encoding="utf-8").read().strip())
+        else:
+            script_text = generate_script_with_gemini(args.topic, args.episode)
+
+        with open(script_out, "w", encoding="utf-8") as f:
+            f.write(script_text + "\n")
+
+        # 2. Suara VO: WAJIB file rekaman Riko (tanpa fallback TTS sintetis)
+        vo_source = resolve_riko_vo_source(args.vo_file, args.outdir)
+        if not vo_source:
+            raise RuntimeError(
+                f"File suara Riko untuk Ep.#{args.episode} belum ditemukan. "
+                f"Kirim file audio Riko (.wav/.mp3) ke bot Telegram dengan caption: /vo {args.episode}"
+            )
+
+        tmp_wav = vo_out + ".norm.wav"
+        subprocess.run(
+            ["ffmpeg", "-y", "-i", vo_source, "-ar", "44100", "-ac", "1", "-c:a", "pcm_s16le", tmp_wav],
+            check=True,
+        )
+        os.replace(tmp_wav, vo_out)
+
+        # 3. Ekstraksi durasi eksak & amplop energi audio untuk lip-sync + spring physics
+        vo_dur, envelope = compute_exact_wav_duration_and_envelope(vo_out, fps=args.fps)
+        with open(env_out, "w", encoding="utf-8") as f:
+            json.dump(envelope, f)
+
+        ep_title = extract_title_from_script(script_text, str(args.topic))
+        meta = {
+            "episodeNum": str(args.episode),
+            "episodeTitle": ep_title,
+            "voDurationSec": vo_dur,
+            "fps": args.fps,
+            "totalFrames": round(vo_dur * args.fps),
+            "ttsEngine": "google-ai-studio-riko",
+        }
+        with open(meta_out, "w", encoding="utf-8") as f:
+            json.dump(meta, f, indent=2)
+
+        print(
+            f"[OK] Ep.{args.episode} ({ep_title}): voDurationSec={vo_dur}s, "
+            f"totalFrames={meta['totalFrames']}, tts=google-ai-studio-riko"
+        )
+    except Exception as exc:
+        err_file = os.path.join(args.outdir, "validation_error.txt")
+        with open(err_file, "w", encoding="utf-8") as ef:
+            ef.write(f"[1_generate_script_vo] {type(exc).__name__}: {exc}\n")
+        traceback.print_exc(file=sys.stderr)
+        sys.exit(1)
+
+
+if __name__ == "__main__":
+    main()
+
+```
+
+## pipeline/2_subtitle_engine.py
+
+```
+import argparse
+import json
+import math
+import os
+import re
+import unicodedata
+from faster_whisper import WhisperModel
+
+SATUAN_ID = [
+    "nol", "satu", "dua", "tiga", "empat", "lima",
+    "enam", "tujuh", "delapan", "sembilan", "sepuluh", "sebelas",
+]
+
+
+def angka_ke_kata_id(num_str: str) -> str:
+    raw = str(num_str or "").strip()
+    if not raw.isdigit():
+        return ""
+    if len(raw) > 1 and raw.startswith("0"):
+        sisa = raw.lstrip("0")
+        if not sisa:
+            return " ".join(["nol"] * len(raw))
+        return f"nol {angka_ke_kata_id(sisa)}"
+
+    n = int(raw)
+    if n < 12:
+        return SATUAN_ID[n]
+    if n < 20:
+        return f"{SATUAN_ID[n - 10]} belas"
+    if n < 100:
+        puluh, sisa = divmod(n, 10)
+        return f"{SATUAN_ID[puluh]} puluh" + (f" {SATUAN_ID[sisa]}" if sisa else "")
+    if n < 200:
+        sisa = n - 100
+        return "seratus" + (f" {angka_ke_kata_id(str(sisa))}" if sisa else "")
+    if n < 1000:
+        ratus, sisa = divmod(n, 100)
+        return f"{SATUAN_ID[ratus]} ratus" + (f" {angka_ke_kata_id(str(sisa))}" if sisa else "")
+    if n < 2000:
+        sisa = n - 1000
+        return "seribu" + (f" {angka_ke_kata_id(str(sisa))}" if sisa else "")
+    if n < 1_000_000:
+        ribu, sisa = divmod(n, 1000)
+        return f"{angka_ke_kata_id(str(ribu))} ribu" + (f" {angka_ke_kata_id(str(sisa))}" if sisa else "")
+    if n < 1_000_000_000:
+        juta, sisa = divmod(n, 1_000_000)
+        return f"{angka_ke_kata_id(str(juta))} juta" + (f" {angka_ke_kata_id(str(sisa))}" if sisa else "")
+    return " ".join(SATUAN_ID[int(ch)] for ch in raw)
+
+
+def clean_indonesian_words(text: str) -> list[str]:
+    s = unicodedata.normalize("NFKD", str(text or ""))
+    s = s.encode("ascii", "ignore").decode("ascii").lower()
+
+    # Satukan apostrof internal (mis. "jum'at" -> "jumat")
+    s = s.replace("'", "").replace("`", "")
+
+    # Rapikan format ribuan titik (15.000 -> 15000) & desimal koma (3,5 -> 3 koma 5)
+    s = re.sub(r"(\d)\.(\d{3})(?!\d)", r"\1\2", s)
+    s = re.sub(r"(\d),(\d)", r"\1 koma \2", s)
+
+    # Konversi mata uang & simbol umum ke bahasa Indonesia sebelum dibersihkan
+    s = re.sub(r"\brp\.?\s*(\d+)\b", r"\1 rupiah", s)
+    s = s.replace("%", " persen ")
+    s = s.replace("&", " dan ")
+    s = s.replace("+", " tambah ")
+    s = s.replace("@", " di ")
+
+    # Hapus seluruh tanda baca/simbol dan pisahkan batas huruf-angka
+    s = re.sub(r"[^a-z0-9\s]+", " ", s)
+    s = re.sub(r"([a-z])(\d)", r"\1 \2", s)
+    s = re.sub(r"(\d)([a-z])", r"\1 \2", s)
+
+    tokens: list[str] = []
+    for tok in s.split():
+        if tok.isdigit():
+            kata_angka = angka_ke_kata_id(tok)
+            if kata_angka:
+                tokens.extend(kata_angka.split())
+        else:
+            cleaned_tok = re.sub(r"[^a-z]", "", tok)
+            # Pangkas huruf berulang >=3 dari artefak ASR ("yaaa" -> "ya")
+            cleaned_tok = re.sub(r"([a-z])\1{2,}", r"\1", cleaned_tok)
+            if cleaned_tok:
+                tokens.append(cleaned_tok)
+
+    return tokens
+
+
+def format_two_lines_max3(words: list[str]) -> str:
+    trimmed = words[:6]
+    if len(trimmed) <= 3:
+        return " ".join(trimmed)
+    mid = math.ceil(len(trimmed) / 2)
+    line1 = " ".join(trimmed[:mid])
+    line2 = " ".join(trimmed[mid:])
+    return f"{line1}\n{line2}"
+
+
+def fmt_srt_ts(sec: float) -> str:
+    safe = max(0.0, float(sec))
+    total_ms = round(safe * 1000)
+    hh = total_ms // 3600000
+    mm = (total_ms % 3600000) // 60000
+    ss = (total_ms % 60000) // 1000
+    ms = total_ms % 1000
+    return f"{hh:02d}:{mm:02d}:{ss:02d},{ms:03d}"
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--wav", required=True)
+    ap.add_argument("--meta", required=True)
+    ap.add_argument("--outdir", required=True)
+    args = ap.parse_args()
+
+    with open(args.meta, encoding="utf-8") as f:
+        meta = json.load(f)
+    vo_dur = float(meta["voDurationSec"])
+
+    model_size = os.environ.get("WHISPER_MODEL", "small")
+    model = WhisperModel(model_size, device="cpu", compute_type="int8")
+    segments, _ = model.transcribe(args.wav, language="id", word_timestamps=True, vad_filter=True)
+
+    raw_words: list[dict] = []
+    for seg in segments:
+        for w in (seg.words or []):
+            sub_tokens = clean_indonesian_words(w.word)
+            if not sub_tokens:
+                continue
+            st = round(max(0.0, float(w.start)), 3)
+            en = round(min(vo_dur, float(w.end)), 3)
+            if en <= st:
+                en = round(min(vo_dur, st + 0.04), 3)
+            if en <= st:
+                continue
+
+            total_chars = sum(len(t) for t in sub_tokens) or 1
+            cur_t = st
+            for idx_t, tok in enumerate(sub_tokens):
+                share = len(tok) / total_chars
+                tok_end = en if idx_t == len(sub_tokens) - 1 else round(min(en, cur_t + (en - st) * share), 3)
+                if tok_end <= cur_t:
+                    tok_end = round(min(vo_dur, cur_t + 0.02), 3)
+                if tok_end > cur_t:
+                    raw_words.append({"word": tok, "start": cur_t, "end": tok_end})
+                cur_t = tok_end
+
+    if not raw_words:
+        raise RuntimeError("ASR tidak mendeteksi kata pada audio VO.")
+
+    # Maksimal 6 kata bersih per layar (= maks 2 baris x 3 kata)
+    cues: list[list[dict]] = []
+    chunk: list[dict] = []
+    for w in raw_words:
+        if chunk:
+            gap = w["start"] - chunk[-1]["end"]
+            if len(chunk) >= 6 or (len(chunk) >= 3 and gap > 0.32) or (len(chunk) >= 2 and gap > 0.55):
+                cues.append(chunk)
+                chunk = []
+        chunk.append(w)
+    if chunk:
+        cues.append(chunk)
+
+    srt_blocks: list[str] = []
+    words_out: list[dict] = []
+    for idx, grp in enumerate(cues, start=1):
+        c_start = grp[0]["start"]
+        c_end = grp[-1]["end"]
+        text_block = format_two_lines_max3([x["word"] for x in grp])
+        srt_blocks.append(f"{idx}\n{fmt_srt_ts(c_start)} --> {fmt_srt_ts(c_end)}\n{text_block}")
+        for x in grp:
+            words_out.append({"word": x["word"], "start": x["start"], "end": x["end"]})
+
+    with open(os.path.join(args.outdir, "subtitles.srt"), "w", encoding="utf-8") as f:
+        f.write("\n\n".join(srt_blocks) + "\n")
+
+    with open(os.path.join(args.outdir, "words.json"), "w", encoding="utf-8") as f:
+        json.dump(words_out, f, indent=2, ensure_ascii=False)
+
+    print(f"[OK] ASR selesai: {len(cues)} cues (maks 2 baris x 3 kata), {len(words_out)} words")
+
+
+if __name__ == "__main__":
+    main()
+
+```
+
+## pipeline/3_validate_sync.py
+
+```
+import argparse
+import json
+import os
+import re
+import sys
+
+
+def parse_srt_ts(ts: str) -> float:
+    m = re.match(r"^(\d{1,2}):(\d{2}):(\d{2})[,.](\d{3})$", ts.strip())
+    if not m:
+        return float("nan")
+    hh, mm, ss, ms = map(int, m.groups())
+    return round(hh * 3600 + mm * 60 + ss + ms / 1000.0, 3)
+
+
+def parse_srt(srt_text: str) -> list[dict]:
+    blocks = re.split(r"\n\s*\n", srt_text.replace("\r\n", "\n").strip())
+    cues = []
+    for i, blk in enumerate(blocks):
+        lines = [l.strip() for l in blk.split("\n") if l.strip()]
+        if len(lines) < 2:
+            continue
+        t_idx = 1 if re.match(r"^\d+$", lines[0]) else 0
+        idx_num = int(lines[0]) if t_idx == 1 else (i + 1)
+        if t_idx >= len(lines):
+            continue
+        tm = re.match(r"(\d{1,2}:\d{2}:\d{2}[,.]\d{3})\s*-->\s*(\d{1,2}:\d{2}:\d{2}[,.]\d{3})", lines[t_idx])
+        if not tm:
+            continue
+        cues.append({
+            "index": idx_num,
+            "start": parse_srt_ts(tm.group(1)),
+            "end": parse_srt_ts(tm.group(2)),
+            "text": " ".join(lines[t_idx + 1 :]),
+        })
+    return cues
+
+
+def validate_sync_integrity(vo_duration_sec: float, cues: list[dict], words: list[dict], fps: int = 30) -> list[str]:
+    errors: list[str] = []
+    total_frames = round(vo_duration_sec * fps)
+
+    if not (vo_duration_sec > 0):
+        errors.append(f"voDurationSec tidak valid ({vo_duration_sec}s).")
+
+    if total_frames <= 0 or total_frames != round(vo_duration_sec * fps):
+        errors.append(f"totalFrames ({total_frames}) != Math.round(voDurationSec * {fps}).")
+
+    if not cues:
+        errors.append("subtitles.srt kosong atau format timestamp rusak.")
+
+    for i, c in enumerate(cues):
+        if c["start"] < 0:
+            errors.append(f"SRT #{c['index']}: start ({c['start']}s) < 0.")
+        if c["end"] <= c["start"]:
+            errors.append(f"SRT #{c['index']}: end ({c['end']}s) <= start ({c['start']}s).")
+        if i > 0 and c["start"] < cues[i - 1]["end"] - 0.001:
+            errors.append(f"SRT #{c['index']}: overlap dengan SRT #{cues[i - 1]['index']}.")
+        if vo_duration_sec > 0 and c["end"] > vo_duration_sec + 0.05:
+            errors.append(f"SRT #{c['index']}: end ({c['end']}s) > voDurationSec + 0.05 ({vo_duration_sec + 0.05:.3f}s).")
+
+    for w_idx, w in enumerate(words):
+        ws, we = float(w["start"]), float(w["end"])
+        if we < ws:
+            errors.append(f"words.json[{w_idx}] ('{w['word']}'): end ({we}s) < start ({ws}s).")
+            continue
+        inside = any(ws >= c["start"] - 0.02 and we <= c["end"] + 0.02 for c in cues)
+        if not inside:
+            errors.append(f"words.json[{w_idx}] ('{w['word']}' {ws}s..{we}s) di luar rentang cue SRT induknya.")
+
+    return errors
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--outdir", required=True)
+    args = ap.parse_args()
+
+    meta = json.load(open(os.path.join(args.outdir, "meta.json"), encoding="utf-8"))
+    srt_text = open(os.path.join(args.outdir, "subtitles.srt"), encoding="utf-8").read()
+    words = json.load(open(os.path.join(args.outdir, "words.json"), encoding="utf-8"))
+
+    vo_dur = float(meta["voDurationSec"])
+    fps = int(meta.get("fps", 30))
+    cues = parse_srt(srt_text)
+    errors = validate_sync_integrity(vo_dur, cues, words, fps=fps)
+
+    report = {
+        "valid": len(errors) == 0,
+        "voDurationSec": vo_dur,
+        "fps": fps,
+        "totalFrames": round(vo_dur * fps),
+        "cueCount": len(cues),
+        "wordCount": len(words),
+        "errors": errors,
+    }
+    with open(os.path.join(args.outdir, "validation_report.json"), "w", encoding="utf-8") as f:
+        json.dump(report, f, indent=2, ensure_ascii=False)
+
+    if errors:
+        print("[FATAL] GATE VALIDASI GAGAL:", file=sys.stderr)
+        for e in errors:
+            print("  -", e, file=sys.stderr)
+        sys.exit(1)
+
+    print(f"[PASS] Gate Validasi Lulus 1:1 ({report['totalFrames']} frames @ {fps}fps)")
+
+
+if __name__ == "__main__":
+    main()
+
+```
+
+## pipeline/4_render_frames.js
+
+```
+const fs = require("fs");
+const path = require("path");
+const { spawn } = require("child_process");
+const { chromium } = require("playwright");
+
+function parseArgs() {
+  const args = {};
+  for (let i = 2; i < process.argv.length; i += 2) {
+    args[process.argv[i].replace(/^--/, "")] = process.argv[i + 1];
+  }
+  return args;
+}
+
+(async () => {
+  const args = parseArgs();
+  const htmlPath = path.resolve(args.html || "master-base/index.html");
+  const registryPath = path.resolve(args.registry || "master-base/assets_library.json");
+  const outDir = path.resolve(args.outdir);
+  const subtitleMode = args.submode || "clean_srt";
+
+  const meta = JSON.parse(fs.readFileSync(path.join(outDir, "meta.json"), "utf8"));
+  const scriptMd = fs.readFileSync(path.join(outDir, "script.md"), "utf8");
+  const srtText = fs.readFileSync(path.join(outDir, "subtitles.srt"), "utf8");
+  const wordsJson = JSON.parse(fs.readFileSync(path.join(outDir, "words.json"), "utf8"));
+  const audioEnvelope = JSON.parse(fs.readFileSync(path.join(outDir, "audio_envelope.json"), "utf8"));
+  const assetsRegistry = fs.existsSync(registryPath) ? JSON.parse(fs.readFileSync(registryPath, "utf8")) : null;
+
+  const fps = meta.fps || 30;
+  const voDurationSec = Number(meta.voDurationSec);
+  const totalFrames = Math.round(voDurationSec * fps);
+  const rawVideoPath = path.join(outDir, "visual_raw.mp4");
+
+  const browser = await chromium.launch({ headless: true, args: ["--no-sandbox", "--disable-dev-shm-usage"] });
+  const context = await browser.newContext({ viewport: { width: 540, height: 960 }, deviceScaleFactor: 2 });
+  const page = await context.newPage();
+  await page.addInitScript(() => { window.__MASTERBASE_HEADLESS__ = true; });
+  await page.goto("file://" + htmlPath, { waitUntil: "load" });
+  await page.evaluate(() => document.fonts.ready);
+
+  await page.evaluate(() => {
+    document.body.style.margin = "0";
+    document.body.style.overflow = "hidden";
+    const stage = document.getElementById("stage");
+    Object.assign(stage.style, { position: "fixed", top: "0", left: "0", width: "540px", height: "960px", zIndex: "99999" });
+  });
+
+  const validation = await page.evaluate(bundle => {
+    window.initEpisode(bundle);
+    return window.validateSyncIntegrity();
+  }, {
+    episodeNum: meta.episodeNum, episodeTitle: meta.episodeTitle,
+    script: scriptMd, srt: srtText, words: wordsJson,
+    audioEnvelope, voDurationSec, subtitleMode, assetsRegistry
+  });
+
+  if (!validation.ok) {
+    console.error("[FATAL] Sync Integrity Gate GAGAL:", validation.errors);
+    await browser.close();
+    process.exit(1);
+  }
+
+  const ffmpeg = spawn("ffmpeg", [
+    "-y", "-f", "image2pipe", "-vcodec", "png", "-r", String(fps), "-i", "-",
+    "-c:v", "libx264", "-preset", "fast", "-crf", "16", "-pix_fmt", "yuv420p", rawVideoPath
+  ], { stdio: ["pipe", "inherit", "inherit"] });
+
+  const stageHandle = await page.$("#stage");
+  for (let frameIdx = 0; frameIdx < totalFrames; frameIdx++) {
+    await page.evaluate(({ f, rate }) => window.renderFrameAt(f, rate), { f: frameIdx, rate: fps });
+    const pngBuf = await stageHandle.screenshot({ type: "png" });
+    if (!ffmpeg.stdin.write(pngBuf)) await new Promise(r => ffmpeg.stdin.once("drain", r));
+  }
+
+  ffmpeg.stdin.end();
+  await new Promise((resolve, reject) => ffmpeg.on("close", c => c === 0 ? resolve() : reject(new Error(`FFmpeg exit ${c}`))));
+  await browser.close();
+  console.log(`[OK] Render selesai: ${totalFrames} frame -> ${rawVideoPath}`);
+})();
+
+```
+
+## pipeline/5_5_audio_designer.py
+
+```
+import argparse, json, math, random, re, struct, wave
+from pathlib import Path
+
+SR = 48000
+
+def read_wav_info(wav_path: Path):
+    with wave.open(str(wav_path), "rb") as wf:
+        frames = wf.getnframes()
+        rate = wf.getframerate()
+        return frames / float(rate), rate
+
+def build_duck_curve(env_path: Path, total_samples: int, fps: int = 30):
+    env = json.loads(env_path.read_text(encoding="utf-8")) if env_path.exists() else []
+    n_env = len(env)
+    curve = [1.0] * total_samples
+    cur = 1.0
+    step = 64
+    for i in range(0, total_samples, step):
+        idx = min(n_env - 1, int((i / SR) * fps)) if n_env > 0 else -1
+        e = float(env[idx].get("energy", 0.0)) if idx >= 0 else 0.0
+        target = 0.30 if e > 0.08 else 1.0
+        alpha = 0.045 if target < cur else 0.012
+        cur += (target - cur) * alpha
+        for j in range(i, min(total_samples, i + step)):
+            curve[j] = cur
+    return curve
+
+def synth_lofi_bgm(total_samples: int, duck_curve):
+    chords = [
+        (174.61, 220.00, 261.63, 329.63), # Fmaj7
+        (164.81, 196.00, 246.94, 293.66), # Em7
+        (146.83, 174.61, 220.00, 261.63), # Dm7
+        (196.00, 246.94, 293.66, 349.23), # G7sus
+    ]
+    beat_len = int(SR * 2.4)
+    rng = random.Random(1337)
+    out = [0.0] * total_samples
+    lp = 0.0
+    for i in range(total_samples):
+        t = i / SR
+        chord = chords[(i // beat_len) % len(chords)]
+        pos = (i % beat_len) / float(beat_len)
+        env = math.sin(min(1.0, pos * 6.0) * math.pi * 0.5) * (1.0 - 0.25 * pos)
+        val = sum(math.sin(2.0 * math.pi * f * t + k * 0.4) for k, f in enumerate(chord)) * 0.25
+        crackle = (rng.random() - 0.5) * 0.006
+        lp += 0.085 * ((val * env * 0.055 + crackle) - lp)
+        fade = min(1.0, t / 0.6) * min(1.0, (total_samples - i) / (SR * 0.9))
+        out[i] = lp * duck_curve[i] * max(0.0, fade)
+    return out
+
+def add_sfx_layers(buf, script_md: str, srt_text: str):
+    rng = random.Random(42)
+    md_low = script_md.lower()
+    if "hujan_jendela" in md_low:
+        lp = 0.0
+        for i in range(len(buf)):
+            lp += 0.14 * (((rng.random() - 0.5) * 0.032) - lp)
+            buf[i] += lp
+    if "jam_dinding" in md_low:
+        for sec in range(1, int(len(buf) / SR)):
+            s0 = sec * SR
+            for k in range(min(900, len(buf) - s0)):
+                env = math.exp(-k / 140.0)
+                buf[s0 + k] += math.sin(2.0 * math.pi * 1350.0 * (k / SR)) * env * 0.045
+
+    blocks = [b.strip() for b in re.split(r"\r?\n\s*\r?\n", srt_text.strip()) if b.strip()]
+    dir_lines = [l.strip() for l in script_md.splitlines() if l.strip().startswith("[")]
+    for idx, blk in enumerate(blocks):
+        lines = blk.splitlines()
+        if len(lines) < 2: continue
+        m = re.match(r"(\d{2}):(\d{2}):(\d{2})[,.](\d{3})", lines[1])
+        if not m: continue
+        t0 = int(m[1])*3600 + int(m[2])*60 + int(m[3]) + int(m[4])/1000.0
+        s0 = min(len(buf) - 1, int(t0 * SR))
+        tag = dir_lines[min(len(dir_lines) - 1, idx)].lower() if dir_lines else ""
+        if "punchline_snap" in tag:
+            for k in range(min(int(SR * 0.18), len(buf) - s0)):
+                p = k / (SR * 0.18)
+                freq = 420.0 - 280.0 * p
+                buf[s0 + k] += math.sin(2.0 * math.pi * freq * (k / SR)) * math.sin(p * math.pi) * 0.09
+        if "komen_melayang" in tag:
+            for k in range(min(int(SR * 0.11), len(buf) - s0)):
+                p = k / (SR * 0.11)
+                freq = 587.33 if p < 0.45 else 880.0
+                buf[s0 + k] += math.sin(2.0 * math.pi * freq * (k / SR)) * math.sin(p * math.pi) * 0.08
+        if "[chuckle]" in tag or "[exhale]" in tag:
+            for k in range(min(int(SR * 0.28), len(buf) - s0)):
+                p = k / (SR * 0.28)
+                pulse = abs(math.sin(p * math.pi * 3.0)) if "[chuckle]" in tag else math.sin(p * math.pi)
+                buf[s0 + k] += (rng.random() - 0.5) * 0.055 * pulse
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--outdir", required=True)
+    args = ap.parse_args()
+    out = Path(args.outdir)
+    vo_wav = out / "vo.wav"
+    if not vo_wav.exists(): return
+    dur, _ = read_wav_info(vo_wav)
+    total_samples = max(1, int(round(dur * SR)))
+    duck = build_duck_curve(out / "audio_envelope.json", total_samples)
+    mix = synth_lofi_bgm(total_samples, duck)
+    md = (out / "script.md").read_text(encoding="utf-8") if (out / "script.md").exists() else ""
+    srt = (out / "subtitles.srt").read_text(encoding="utf-8") if (out / "subtitles.srt").exists() else ""
+    add_sfx_layers(mix, md, srt)
+    bed_path = out / "bgm_sfx_bed.wav"
+    with wave.open(str(bed_path), "wb") as wf:
+        wf.setnchannels(1); wf.setsampwidth(2); wf.setframerate(SR)
+        raw = b"".join(struct.pack("<h", max(-32767, min(32767, int(v * 32767)))) for v in mix)
+        wf.writeframes(raw)
+    print(f"[OK] Audio designer selesai -> {bed_path} ({dur:.2f}s)")
+
+if __name__ == "__main__":
+    main()
+
+```
+
+## pipeline/5_mux_ffmpeg.sh
+
+```
+#!/usr/bin/env bash
+set -euo pipefail
+
+EP="$1"
+OUTDIR="$2"
+RAW_MP4="$OUTDIR/visual_raw.mp4"
+VO_WAV="$OUTDIR/vo.wav"
+BED_WAV="$OUTDIR/bgm_sfx_bed.wav"
+OUT_MP4="$OUTDIR/battery1persen_ep${EP}.mp4"
+OUT_WEBM="$OUTDIR/battery1persen_ep${EP}.webm"
+
+[ -f "$RAW_MP4" ] || { echo "[FATAL] File visual tidak ditemukan: $RAW_MP4" >&2; exit 1; }
+[ -f "$VO_WAV" ] || { echo "[FATAL] File audio VO tidak ditemukan: $VO_WAV" >&2; exit 1; }
+
+if [ "${ENABLE_BGM_SFX:-1}" = "1" ] && [ -f "pipeline/5_5_audio_designer.py" ]; then
+  python pipeline/5_5_audio_designer.py --outdir "$OUTDIR" || true
+fi
+
+if [ -f "$BED_WAV" ]; then
+  ffmpeg -y -i "$RAW_MP4" -i "$VO_WAV" -i "$BED_WAV" \
+    -filter_complex "[1:a][2:a]amix=inputs=2:duration=first:normalize=0[aout]" \
+    -map 0:v:0 -map "[aout]" -c:v copy \
+    -c:a aac -b:a 192k -movflags +faststart -shortest "$OUT_MP4"
+else
+  ffmpeg -y -i "$RAW_MP4" -i "$VO_WAV" \
+    -map 0:v:0 -map 1:a:0 -c:v copy \
+    -c:a aac -b:a 192k -movflags +faststart -shortest "$OUT_MP4"
+fi
+
+if [ "${ENABLE_WEBM:-0}" = "1" ]; then
+  ffmpeg -y -i "$RAW_MP4" -i "$VO_WAV" \
+    -map 0:v:0 -map 1:a:0 -c:v libvpx-vp9 -crf 30 -b:v 0 -c:a libopus -b:a 128k -shortest "$OUT_WEBM"
+fi
+
+rm -rf "$OUTDIR/frames" "$RAW_MP4" "$BED_WAV"
+echo "[OK] Muxing selesai -> $OUT_MP4"
+
+```
+
+## pipeline/6_telegram_notify.py
+
+```
+import argparse
+import glob
+import json
+import mimetypes
+import os
+import urllib.request
+import uuid
+
+
+def tg_post_json(token: str, method: str, payload: dict) -> None:
+  req = urllib.request.Request(
+      f"https://api.telegram.org/bot{token}/{method}",
+      data=json.dumps(payload).encode("utf-8"),
+      headers={"Content-Type": "application/json"},
+      method="POST",
+  )
+  with urllib.request.urlopen(req, timeout=30) as resp:
+    resp.read()
+
+
+def tg_send_file(
+    token: str, chat_id: str, field: str, file_path: str, caption: str = ""
+) -> None:
+  boundary = f"----Boundary{uuid.uuid4().hex}"
+  filename = os.path.basename(file_path)
+  mime = mimetypes.guess_type(filename)[0] or "application/octet-stream"
+  with open(file_path, "rb") as f:
+    file_data = f.read()
+
+  parts = [
+      (
+          f"--{boundary}\r\nContent-Disposition: form-data;"
+          f' name="chat_id"\r\n\r\n{chat_id}\r\n'
+      ).encode("utf-8")
+  ]
+  if caption:
+    parts.append(
+        (
+            f"--{boundary}\r\nContent-Disposition: form-data;"
+            f' name="caption"\r\n\r\n{caption}\r\n'
+        ).encode("utf-8")
+    )
+  parts.append(
+      (
+          f'--{boundary}\r\nContent-Disposition: form-data; name="{field}";'
+          f' filename="{filename}"\r\nContent-Type: {mime}\r\n\r\n'
+      ).encode("utf-8")
+  )
+  parts.append(file_data)
+  parts.append(f"\r\n--{boundary}--\r\n".encode("utf-8"))
+
+  endpoint = "sendVideo" if field == "video" else "sendDocument"
+  req = urllib.request.Request(
+      f"https://api.telegram.org/bot{token}/{endpoint}",
+      data=b"".join(parts),
+      headers={"Content-Type": f"multipart/form-data; boundary={boundary}"},
+      method="POST",
+  )
+  with urllib.request.urlopen(req, timeout=120) as resp:
+    resp.read()
+
+
+def main() -> None:
+  ap = argparse.ArgumentParser()
+  ap.add_argument("--status", required=True)
+  ap.add_argument("--episode", required=True)
+  ap.add_argument("--outdir", default="")
+  ap.add_argument("--chat-id", default="")
+  args = ap.parse_args()
+
+  token = (
+      os.environ.get("TELEGRAM_BOT_TOKEN") or os.environ.get("TG_TOKEN") or ""
+  ).strip()
+  chat_id = (
+      args.chat_id or os.environ.get("TELEGRAM_CHAT_ID") or ""
+  ).strip()
+  if not token or not chat_id:
+    print(
+        "[WARN] TELEGRAM_BOT_TOKEN atau TELEGRAM_CHAT_ID kosong, notifikasi"
+        " dilewati."
+    )
+    return
+
+  ep = str(args.episode).zfill(3)
+  try:
+    if args.status == "started":
+      tg_post_json(
+          token,
+          "sendMessage",
+          {
+              "chat_id": chat_id,
+              "text": f"⏳ Produksi Ep. #{ep} dimulai di GitHub Actions...",
+          },
+      )
+    elif args.status == "success":
+      mp4_candidates = (
+          sorted(glob.glob(os.path.join(args.outdir, "*.mp4")))
+          if args.outdir
+          else []
+      )
+      if mp4_candidates:
+        tg_send_file(
+            token,
+            chat_id,
+            "video",
+            mp4_candidates[0],
+            f"✅ Ep. #{ep} selesai dirender (Master Base v6).",
+        )
+      else:
+        tg_post_json(
+            token,
+            "sendMessage",
+            {
+                "chat_id": chat_id,
+                "text": (
+                    f"✅ Produksi Ep. #{ep} selesai, tetapi file MP4 tidak"
+                    " ditemukan."
+                ),
+            },
+        )
+    elif args.status == "failed":
+      err_detail = "Pipeline berhenti di salah satu tahap (cek log Actions)."
+      err_file = (
+          os.path.join(args.outdir, "validation_error.txt")
+          if args.outdir
+          else ""
+      )
+      if err_file and os.path.isfile(err_file):
+        with open(err_file, encoding="utf-8", errors="replace") as f:
+          txt = f.read().strip()
+          if txt:
+            err_detail = txt[:3500]
+      tg_post_json(
+          token,
+          "sendMessage",
+          {
+              "chat_id": chat_id,
+              "text": f"❌ Gagal Ep. #{ep}: {err_detail}",
+          },
+      )
+  except Exception as exc:
+    print(f"[WARN] Gagal mengirim notifikasi Telegram: {exc}")
+
+
+if __name__ == "__main__":
+  main()
+
+```
+
+## pipeline/package.json
+
+```
+{
+  "name": "battery1persen-pipeline",
+  "private": true,
+  "version": "6.0.0",
+  "dependencies": {
+    "pixelmatch": "^6.0.0",
+    "playwright": "^1.50.0",
+    "pngjs": "^7.0.0"
+  }
+}
+
+```
+
+## pipeline/requirements.txt
+
+```
+google-genai>=1.0.0
+faster-whisper>=1.1.0
+numpy>=1.26.0
+scipy>=1.12.0
+requests>=2.31.0
+edge-tts>=6.1.12
+
+```
+
+## scripts/github_bot.py
+
+```
+import os, re, json, subprocess, urllib.request
+from pathlib import Path
+
+TOKEN = os.environ["GITHUB_TOKEN"]
+REPO = os.environ["GITHUB_REPOSITORY"]
+EVENT = json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_text(encoding="utf-8"))
+OUT_FILE = os.environ.get("GITHUB_OUTPUT", "")
+
+def gh_api(path, data=None, method=None):
+    url = path if path.startswith("http") else f"https://api.github.com/repos/{REPO}{path}"
+    headers = {"Authorization": f"Bearer {TOKEN}", "Accept": "application/vnd.github+json", "User-Agent": "gh-studio-bot"}
+    body = json.dumps(data).encode("utf-8") if data is not None else None
+    req = urllib.request.Request(url, data=body, method=method or ("POST" if body else "GET"), headers=headers)
+    with urllib.request.urlopen(req, timeout=20) as r:
+        return json.loads(r.read().decode("utf-8"))
+
+def save_to_state(rel_path, content_bytes, msg):
+    subprocess.run(["git", "fetch", "origin", "state"], check=True)
+    if not Path("/tmp/state-tree").exists():
+        subprocess.run(["git", "worktree", "add", "/tmp/state-tree", "origin/state"], check=True)
+    target = Path("/tmp/state-tree") / rel_path
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_bytes(content_bytes)
+    subprocess.run(["git", "-C", "/tmp/state-tree", "config", "user.name", "battery1persen-bot"], check=True)
+    subprocess.run(["git", "-C", "/tmp/state-tree", "config", "user.email", "bot@users.noreply.github.com"], check=True)
+    subprocess.run(["git", "-C", "/tmp/state-tree", "add", "."], check=True)
+    diff = subprocess.run(["git", "-C", "/tmp/state-tree", "diff", "--cached", "--quiet"])
+    if diff.returncode != 0:
+        subprocess.run(["git", "-C", "/tmp/state-tree", "commit", "-m", msg], check=True)
+        subprocess.run(["git", "-C", "/tmp/state-tree", "push", "origin", "HEAD:state"], check=True)
+
+def download_attachment(url):
+    req = urllib.request.Request(url, headers={"Authorization": f"Bearer {TOKEN}", "User-Agent": "gh-studio-bot"})
+    with urllib.request.urlopen(req, timeout=30) as r:
+        return r.read()
+
+def set_output(should_produce=False, ep="", topic=""):
+    if OUT_FILE:
+        with open(OUT_FILE, "a", encoding="utf-8") as f:
+            f.write(f"should_produce={'true' if should_produce else 'false'}\n")
+            f.write(f"episode_id={ep}\n")
+            f.write(f"topic={topic}\n")
+
+def main():
+    item = EVENT.get("comment") or EVENT.get("issue") or {}
+    issue = EVENT.get("issue") or {}
+    if item.get("user", {}).get("type") == "Bot":
+        return set_output(False)
+    if item.get("author_association") not in {"OWNER", "COLLABORATOR", "MEMBER"}:
+        return set_output(False)
+
+    issue_num = issue.get("number")
+    body = (item.get("body") or "").strip()
+    reply = lambda txt: gh_api(f"/issues/{issue_num}/comments", {"body": txt}) if issue_num else None
+
+    if re.match(r"^/status\b", body, re.I):
+        runs = gh_api("/actions/runs?per_page=5").get("workflow_runs", [])
+        lines = ["### Status 5 Run Terakhir"] + [f"- **{r['name']}** (#{r['run_number']}): `{r['conclusion'] or r['status']}`" for r in runs]
+        reply("\n".join(lines))
+        return set_output(False)
+
+    m_prod = re.search(r"(?:^|\r?\n)\s*/produksi(?:@\w+)?\s+(\d+)(?:\s*\|\s*topik:\s*([^\r\n]+))?", body, re.M | re.I)
+    if m_prod:
+        ep = m_prod.group(1).zfill(3)
+        raw_top = (m_prod.group(2) or "").strip()
+        if not raw_top:
+            lines = [l.strip() for l in body.splitlines()[1:] if l.strip() and not l.strip().startswith("http")]
+            raw_top = lines[0][:120] if lines else f"Episode {ep}"
+        topic = raw_top
+        reply(f"🚀 **Ep. #{ep}** diproses oleh GitHub Bot (`{topic}`). Video MP4 akan dikirim ke Telegram setelah selesai.")
+        return set_output(True, ep, topic)
+
+    att_urls = re.findall(r"https://github\.com/[^\s\)\"']+", body)
+
+    m_nas = re.match(r"^/naskah\s+(\d+)(?:\s*\n([\s\S]+))?$", body, re.I)
+    if m_nas:
+        ep = m_nas.group(1).zfill(3)
+        raw = download_attachment(att_urls[0]) if att_urls else (m_nas.group(2) or "").strip().encode("utf-8")
+        if not raw:
+            reply("❌ Sertakan isi naskah di bawah `/naskah 018` atau lampirkan file `.md`.")
+            return set_output(False)
+        save_to_state(f"episodes/ep{ep}/input_script.md", raw, f"state(ep{ep}): script via github issue")
+        reply(f"📝 Naskah **Ep. #{ep}** tersimpan di `state`. Memulai produksi & kirim hasil ke Telegram...")
+        return set_output(True, ep, "")
+
+    m_vo = re.match(r"^/vo\s+(\d+)", body, re.I)
+    if m_vo and att_urls:
+        ep = m_vo.group(1).zfill(3)
+        save_to_state(f"episodes/ep{ep}/input_vo.bin", download_attachment(att_urls[0]), f"state(ep{ep}): vo via github issue")
+        reply(f"🎙️ Audio VO **Ep. #{ep}** tersimpan di `state`. Memulai sinkronisasi & render ke Telegram...")
+        return set_output(True, ep, "")
+
+    set_output(False)
+
+if __name__ == "__main__":
+    main()
+
+```
+
+## scripts/preflight.sh
+
+```
+#!/usr/bin/env bash
+set -e
+echo "[1/3] Cek JSON..."
+python -m json.tool master-base/assets_library.json > /dev/null
+echo "[2/3] Cek Sintaks Python..."
+find pipeline scripts -name "*.py" -exec python -m py_compile {} +
+echo "[3/3] Cek Sintaks JavaScript..."
+find master-base pipeline -maxdepth 3 -name "*.js" -not -path "*/node_modules/*" -exec node --check {} +
+echo "[PASS] Semua modul valid & siap push!"
+
+```
+
+## tests/golden/generate_golden.js
+
+```
+const fs = require('fs');
+const path = require('path');
+const { chromium } = require('playwright');
+
+const GOLDEN_TIMESTAMPS = [0.5, 3.0, 7.5, 10.5, 13.0, 16.0, 18.0];
+const FPS = 30;
+const TARGET_FRAMES = new Map(GOLDEN_TIMESTAMPS.map(t => [Math.round(t * FPS), t]));
+const MAX_FRAME = Math.max(...TARGET_FRAMES.keys());
+
+(async () => {
+  const refHtmlPath = path.resolve('reference/battery1persen_Master_Base_Studio_v6.html');
+  const fontPath = path.resolve('master-base/fonts/PatrickHand-Regular.ttf');
+  const outDir = path.resolve('tests/golden');
+  fs.mkdirSync(outDir, { recursive: true });
+
+  const fontBase64 = fs.readFileSync(fontPath).toString('base64');
+  const localFontCss = `
+    @font-face {
+      font-family: 'Patrick Hand';
+      src: url('data:font/ttf;base64,${fontBase64}') format('truetype');
+      font-weight: 100 900;
+      font-style: normal;
+      font-display: block;
+    }
+  `;
+
+  const browser = await chromium.launch({
+    headless: true,
+    args: ['--no-sandbox', '--disable-dev-shm-usage']
+  });
+  const context = await browser.newContext({
+    viewport: { width: 540, height: 960 },
+    deviceScaleFactor: 1
+  });
+  const page = await context.newPage();
+
+  // Arahkan permintaan Google Fonts di HTML referensi ke font lokal agar deterministik 100%
+  await page.route('**://[fonts.googleapis.com/](https://fonts.googleapis.com/)**', route => {
+    route.fulfill({ status: 200, contentType: 'text/css', body: localFontCss });
+  });
+  await page.route('**://[fonts.gstatic.com/](https://fonts.gstatic.com/)**', route => route.abort());
+
+  await page.goto('file://' + refHtmlPath, { waitUntil: 'load' });
+  await page.evaluate(async () => {
+    await document.fonts.ready;
+    window.initEpisode({ fps: 30, voDurationSec: 18.60 });
+  });
+
+  for (let i = 0; i <= MAX_FRAME; i++) {
+    const dataUrl = await page.evaluate(({ idx, rate, capture }) => {
+      window.renderFrameAt(idx, rate);
+      if (!capture) return null;
+      return document.getElementById('stage').toDataURL('image/png');
+    }, { idx: i, rate: FPS, capture: TARGET_FRAMES.has(i) });
+
+    if (dataUrl) {
+      const t = TARGET_FRAMES.get(i);
+      const fname = `golden_t${t.toFixed(1).replace('.', '_')}.png`;
+      fs.writeFileSync(
+        path.join(outDir, fname),
+        Buffer.from(dataUrl.replace(/^data:image\/png;base64,/, ''), 'base64')
+      );
+      console.log(`[GOLDEN] Tersimpan ${fname} (frame ${i}, t=${t.toFixed(1)}s)`);
+    }
+  }
+
+  await browser.close();
+})();
+
+```
+
+## tests/golden/test_visual_parity.js
+
+```
+const fs = require('fs');
+const path = require('path');
+const { PNG } = require('pngjs');
+const _pm = require('pixelmatch');
+const pixelmatch = _pm.default || _pm;
+const { chromium } = require('playwright');
+
+const GOLDEN_TIMESTAMPS = [0.5, 3.0, 7.5, 10.5, 13.0, 16.0, 18.0];
+const FPS = 30;
+const TARGET_FRAMES = new Map(GOLDEN_TIMESTAMPS.map(t => [Math.round(t * FPS), t]));
+const MAX_FRAME = Math.max(...TARGET_FRAMES.keys());
+const MAX_DIFF_PERCENT = 0.5;
+
+(async () => {
+  const htmlPath = path.resolve('master-base/index.html');
+  const goldenDir = path.resolve('tests/golden');
+  const diffDir = path.join(goldenDir, 'diffs');
+  fs.mkdirSync(diffDir, { recursive: true });
+
+  const browser = await chromium.launch({
+    headless: true,
+    args: ['--no-sandbox', '--disable-dev-shm-usage']
+  });
+  const context = await browser.newContext({
+    viewport: { width: 540, height: 960 },
+    deviceScaleFactor: 1
+  });
+  const page = await context.newPage();
+
+  await page.goto('file://' + htmlPath, { waitUntil: 'load' });
+  const fontLoaded = await page.evaluate(async () => {
+    await document.fonts.ready;
+    window.initEpisode({ fps: 30, voDurationSec: 18.60 });
+    return document.fonts.check('bold 38px "Patrick Hand"');
+  });
+  console.log(`[INFO] Patrick Hand font loaded: ${fontLoaded}`);
+
+  let allPassed = true;
+
+  for (let i = 0; i <= MAX_FRAME; i++) {
+    const dataUrl = await page.evaluate(({ idx, rate, capture }) => {
+      window.renderFrameAt(idx, rate);
+      if (!capture) return null;
+      return document.getElementById('stage').toDataURL('image/png');
+    }, { idx: i, rate: FPS, capture: TARGET_FRAMES.has(i) });
+
+    if (!dataUrl) continue;
+
+    const t = TARGET_FRAMES.get(i);
+    const tag = `t${t.toFixed(1).replace('.', '_')}`;
+    const goldenPath = path.join(goldenDir, `golden_${tag}.png`);
+    if (!fs.existsSync(goldenPath)) {
+      throw new Error(`Golden PNG tidak ditemukan: ${goldenPath}`);
+    }
+
+    const imgGolden = PNG.sync.read(fs.readFileSync(goldenPath));
+    const imgActual = PNG.sync.read(Buffer.from(dataUrl.replace(/^data:image\/png;base64,/, ''), 'base64'));
+    const { width, height } = imgGolden;
+    const diffPng = new PNG({ width, height });
+
+    const diffPixels = pixelmatch(imgGolden.data, imgActual.data, diffPng.data, width, height, {
+      threshold: 0.1
+    });
+    const totalPixels = width * height;
+    const diffPercent = (diffPixels / totalPixels) * 100;
+    const pass = diffPercent < MAX_DIFF_PERCENT;
+
+    console.log(
+      `[${pass ? 'PASS' : 'FAIL'}] t=${t.toFixed(1)}s (frame ${i}): diff=${diffPercent.toFixed(4)}% (${diffPixels}/${totalPixels} px)`
+    );
+
+    if (!pass) {
+      allPassed = false;
+      fs.writeFileSync(path.join(diffDir, `diff_${tag}.png`), PNG.sync.write(diffPng));
+    }
+  }
+
+  await browser.close();
+  if (!allPassed) {
+    console.error(`[FATAL] Golden Test GAGAL: selisih piksel melebihi batas ${MAX_DIFF_PERCENT}%`);
+    process.exit(1);
+  }
+  console.log('[OK] Semua 7 frame Golden Test LULUS (< 0.5% selisih piksel).');
+})();
+
+```
+
+## worker.js
+
+```
+// Pintu depan Telegram -> GitHub. Bot issue (scripts/github_bot.py) tetap dipakai.
+export default {
+  async fetch(req, env, ctx) {
+    if (req.method !== "POST") return new Response("OK");
+    if (!env.WEBHOOK_SECRET || req.headers.get("X-Telegram-Bot-Api-Secret-Token") !== env.WEBHOOK_SECRET) {
+      return new Response("Forbidden", { status: 403 });
+    }
+    const update = await req.json();
+    // Balas Telegram segera supaya pesan tidak dikirim ulang (issue tidak dobel)
+    ctx.waitUntil(handle(update, env));
+    return new Response("OK");
+  },
+};
+
+const MENU = { inline_keyboard: [[
+  { text: "📊 Status", callback_data: "status" },
+  { text: "❓ Bantuan", callback_data: "help" },
+]] };
+
+const HELP = `Perintah:
+/status
+/produksi 018 | topik: kipas angin
+/naskah 018 (baris berikutnya isi naskah, atau kirim file .md dengan caption ini)
+/vo 018 (caption pada audio)`;
+
+async function handle(update, env) {
+  const cb = update.callback_query;
+  const msg = cb ? cb.message : update.message;
+  if (!msg) return;
+  const chat = String(msg.chat.id);
+
+  const tg = async (method, body) => {
+    const r = await fetch(`https://api.telegram.org/bot${env.TELEGRAM_BOT_TOKEN}/${method}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    return r.json();
+  };
+  const say = (text) => tg("sendMessage", { chat_id: chat, text, reply_markup: MENU });
+
+  if (cb) await tg("answerCallbackQuery", { callback_query_id: cb.id });
+
+  const allowed = (env.ALLOWED_CHAT_IDS || "").split(",").map((x) => x.trim());
+  if (!allowed.includes(chat)) return say(`⛔ Akses ditolak. Chat ID Anda: ${chat}`);
+
+  const gh = async (path, method = "GET", body) => {
+    const r = await fetch(`https://api.github.com/repos/${env.GITHUB_REPO}${path}`, {
+      method,
+      headers: {
+        Authorization: `Bearer ${env.GITHUB_PAT}`,
+        Accept: "application/vnd.github+json",
+        "User-Agent": "tg-worker",
+      },
+      body: body && JSON.stringify(body),
+    });
+    if (!r.ok && !(method === "GET" && r.status === 404)) {
+      throw new Error(`GitHub ${r.status} pada ${method} ${path.split("?")[0]}`);
+    }
+    return r.status === 204 || r.status === 404 ? null : r.json();
+  };
+
+  const download = async (fileId) => {
+    const info = await tg("getFile", { file_id: fileId });
+    if (!info.ok) throw new Error("File gagal diambil (maksimal 20 MB)");
+    const r = await fetch(`https://api.telegram.org/file/bot${env.TELEGRAM_BOT_TOKEN}/${info.result.file_path}`);
+    return r.arrayBuffer();
+  };
+
+  try {
+    const text = cb ? `/${cb.data}` : (msg.text || msg.caption || "").trim();
+
+    if (/^\/status\b/i.test(text)) {
+      const d = await gh("/actions/runs?per_page=5");
+      const lines = (d?.workflow_runs || []).map(
+        (r) => `${r.conclusion === "success" ? "✅" : r.conclusion === "failure" ? "❌" : "⏳"} ${r.name} #${r.run_number}: ${r.conclusion || r.status}`
+      );
+      return say(lines.join("\n") || "Belum ada run.");
+    }
+
+    const m = text.match(/^\/(produksi|naskah|vo)(?:@\w+)?\s+(\d+)/i);
+    if (!m) return say(HELP);
+    const cmd = m[1].toLowerCase();
+    const ep = m[2].padStart(3, "0");
+
+    if (cmd === "vo") {
+      const audio = msg.voice || msg.audio || msg.document;
+      if (!audio) return say("Lampirkan audio dengan caption /vo " + ep);
+      const bytes = new Uint8Array(await download(audio.file_id));
+      let bin = "";
+      for (let i = 0; i < bytes.length; i += 0x8000) {
+        bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+      }
+      const path = `/contents/episodes/ep${ep}/input_vo.bin`;
+      const old = await gh(`${path}?ref=state`);
+      await gh(path, "PUT", {
+        message: `state(ep${ep}): vo via telegram`,
+        content: btoa(bin),
+        branch: "state",
+        sha: old?.sha,
+      });
+      await gh("/dispatches", "POST", {
+        event_type: "produce_episode",
+        client_payload: { episode_id: ep, chat_id: chat },
+      });
+      return say(`🎙️ Audio Ep. #${ep} tersimpan, render dimulai.`);
+    }
+
+    let body = text.replace(/^\/(\w+)@\w+/, "/$1");
+    if (cmd === "naskah" && msg.document) {
+      const script = new TextDecoder().decode(await download(msg.document.file_id));
+      body = `/naskah ${ep}\n${script}`;
+    }
+    if (cmd === "naskah" && !body.includes("\n")) {
+      return say("Isi naskah di baris berikutnya, atau kirim file .md.");
+    }
+    const issue = await gh("/issues", "POST", { title: `${cmd} ep${ep}`, body });
+    return say(`🚀 Ep. #${ep} diteruskan ke GitHub: ${issue.html_url}`);
+  } catch (e) {
+    return say(`❌ ${e.message}`);
+  }
+}
+
+```
+
+## wrangler.toml
+
+```
+name = "battery1persen-bot"
+main = "worker.js"
+compatibility_date = "2026-01-01"
+keep_vars = true
+
+```
+
