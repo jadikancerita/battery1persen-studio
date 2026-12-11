@@ -84,7 +84,7 @@ def build_preview_summary(outdir: str, ep: str) -> str:
     ws = json.load(open(words_p, encoding="utf-8"))
     words_preview = " ".join(w.get("word", "") for w in ws)[:420]
   return (
-      f"👀 Ep. #{ep} · Preview Siap"
+      f"👀 Preview Ep. #{ep}"
       + (f" — {title}" if title else "")
       + f"\n⏱ Durasi: {dur}s | Subtitle: clean_srt\n"
       + (f"🗣️ Transkrip VO: \"{words_preview}\"\n\n" if words_preview else "\n")
@@ -109,7 +109,6 @@ def main() -> None:
     return
 
   ep = str(args.episode).zfill(3)
-  run_id = os.environ.get("GITHUB_RUN_ID", "").strip()
   main_menu = {
       "inline_keyboard": [[
           {"text": "📋 Cek Episode", "callback_data": "cek_episode"},
@@ -118,11 +117,11 @@ def main() -> None:
   }
   try:
     if args.status == "started":
-      mode_lbl = "Preview" if args.mode == "preview" else "Render Full"
+      label = "Preview cepat" if args.mode == "preview" else "Render FULL"
       tg_post_json(
           token,
           "sendMessage",
-          {"chat_id": chat_id, "text": f"⏳ Ep. #{ep} · {mode_lbl} — Dimulai..."},
+          {"chat_id": chat_id, "text": f"⏳ {label} Ep. #{ep} dimulai..."},
       )
     elif args.status == "preview":
       prev_mp4 = os.path.join(args.outdir, f"preview_ep{ep}.mp4")
@@ -158,34 +157,23 @@ def main() -> None:
             chat_id,
             "video",
             full_mp4,
-            f"✅ Ep. #{ep} · Render Full — Selesai (1080x1920 30fps · clean_srt).",
+            f"✅ Ep. #{ep} FINAL selesai (1080x1920 30fps · clean_srt).",
             main_menu,
         )
     elif args.status == "failed":
-      mode_lbl = "Preview" if args.mode == "preview" else "Render Full"
-      err_detail = "Pipeline berhenti pada tahap 3. Jalankan Pipeline (1-5)."
+      err_detail = "Pipeline berhenti di salah satu tahap (cek log Actions)."
       err_file = os.path.join(args.outdir, "validation_error.txt") if args.outdir else ""
       if err_file and os.path.isfile(err_file):
         txt = open(err_file, encoding="utf-8", errors="replace").read().strip()
         if txt:
-          err_detail = txt[:3200]
-      fail_kb = {
-          "inline_keyboard": [
-              [{"text": "🔍 Detail Log Error", "callback_data": f"errlog:{run_id}:{ep}"}] if run_id else [],
-              [
-                  {"text": "📋 Cek Episode", "callback_data": "cek_episode"},
-                  {"text": "📊 Status Actions", "callback_data": "status"},
-              ],
-          ]
-      }
-      fail_kb["inline_keyboard"] = [r for r in fail_kb["inline_keyboard"] if r]
+          err_detail = txt[:3500]
       tg_post_json(
           token,
           "sendMessage",
           {
               "chat_id": chat_id,
-              "text": f"❌ Ep. #{ep} · {mode_lbl} — Gagal\n{err_detail}",
-              "reply_markup": fail_kb,
+              "text": f"❌ Gagal Ep. #{ep}: {err_detail}",
+              "reply_markup": main_menu,
           },
       )
   except Exception as exc:

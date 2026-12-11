@@ -1,6 +1,4 @@
 name: Produce battery1persen Episode
-run-name: >-
-  🎬 Ep. #${{ inputs.episode_id || github.event.client_payload.episode_id || github.event.inputs.episode_id || '000' }} · ${{ (inputs.mode || github.event.client_payload.mode || github.event.inputs.mode) == 'preview' && 'Preview' || 'Render Full' }}
 on:
   workflow_call:
     inputs:
@@ -37,43 +35,40 @@ jobs:
       TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
 
     steps:
-      - name: Checkout Kode
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
 
-      - name: 1. Ambil Input
+      - name: Fetch Episode Inputs from Branch state
         run: |
           EP=$(printf "%03d" "$((10#$RAW_EP))")
           mkdir -p "workspace/episodes/ep$EP"
           git fetch origin state
           git archive origin/state "episodes/ep$EP" 2>/dev/null | tar -x -C workspace || true
 
-      - name: Setup Python
-        uses: actions/setup-python@v5
+      - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
           cache: "pip"
           cache-dependency-path: "pipeline/requirements.txt"
 
-      - name: Setup Node
-        uses: actions/setup-node@v4
+      - uses: actions/setup-node@v4
         with:
           node-version: "20"
           cache: "npm"
           cache-dependency-path: "pipeline/package-lock.json"
 
-      - name: 2. Siapkan Environment
+      - name: Install Dependencies
         run: |
           sudo apt-get update && sudo apt-get install -y ffmpeg fonts-noto-core
           pip install -r pipeline/requirements.txt
           npm --prefix pipeline ci
           npx --prefix pipeline playwright install chromium --with-deps
 
-      - name: Kirim Notifikasi Mulai
+      - name: Notify Started
         run: |
           EP=$(printf "%03d" "$((10#$RAW_EP))")
           python pipeline/6_telegram_notify.py --status started --episode "$EP" --chat-id "$CID" --mode "$MODE"
 
-      - name: 3. Jalankan Pipeline (1-5)
+      - name: Run Production Pipeline (1 to 5)
         run: |
           set -euo pipefail
           EP=$(printf "%03d" "$((10#$RAW_EP))")
@@ -91,45 +86,34 @@ jobs:
             fi
           }
 
-          run_step "3.1 Naskah & VO" python pipeline/1_generate_script_vo.py --episode "$EP" --topic "$TOPIC" --script-file "$MD_IN" --vo-file "$VO_IN" --outdir "$OUTDIR"
-          run_step "3.2 Subtitle ASR" python pipeline/2_subtitle_engine.py --wav "$OUTDIR/vo.wav" --meta "$OUTDIR/meta.json" --outdir "$OUTDIR"
-          run_step "3.3 Validasi Sync" python pipeline/3_validate_sync.py --outdir "$OUTDIR"
-          run_step "3.4 Render Frame" node pipeline/4_render_frames.js --html "master-base/index.html" --registry "master-base/assets_library.json" --outdir "$OUTDIR" --submode "clean_srt" --mode "$MODE"
-          run_step "3.5 Muxing Video" bash pipeline/5_mux_ffmpeg.sh "$EP" "$OUTDIR" "$MODE"
+          run_step "1_generate_script_vo" python pipeline/1_generate_script_vo.py --episode "$EP" --topic "$TOPIC" --script-file "$MD_IN" --vo-file "$VO_IN" --outdir "$OUTDIR"
+          run_step "2_subtitle_engine" python pipeline/2_subtitle_engine.py --wav "$OUTDIR/vo.wav" --meta "$OUTDIR/meta.json" --outdir "$OUTDIR"
+          run_step "3_validate_sync" python pipeline/3_validate_sync.py --outdir "$OUTDIR"
+          run_step "4_render_frames" node pipeline/4_render_frames.js --html "master-base/index.html" --registry "master-base/assets_library.json" --outdir "$OUTDIR" --submode "clean_srt" --mode "$MODE"
+          run_step "5_mux_ffmpeg" bash pipeline/5_mux_ffmpeg.sh "$EP" "$OUTDIR" "$MODE"
 
-      - name: 4. Simpan Metadata
-        if: always()
+      - name: Save Light Metadata to Branch state
         run: |
           EP=$(printf "%03d" "$((10#$RAW_EP))")
-          OUTDIR="workspace/episodes/ep$EP"
           git fetch origin state
           git worktree add /tmp/state-tree origin/state
           mkdir -p "/tmp/state-tree/episodes/ep$EP"
-          cp "$OUTDIR"/*.{md,srt,json} "/tmp/state-tree/episodes/ep$EP/" 2>/dev/null || true
-          STAGE="failed"
-          if [ "${{ job.status }}" = "success" ]; then
-            STAGE="completed"; [ "$MODE" = "preview" ] && STAGE="preview_ready"
-          else
-            {
-              [ -f "$OUTDIR/validation_error.txt" ] && cat "$OUTDIR/validation_error.txt"
-              echo "--- Ekor Log ---"
-              [ -f "$OUTDIR/pipeline.log" ] && tail -n 25 "$OUTDIR/pipeline.log"
-            } > "/tmp/state-tree/episodes/ep$EP/error_detail.txt"
-          fi
-          printf '{"episode":"%s","stage":"%s","mode":"%s","run_id":"%s"}\n' "$EP" "$STAGE" "$MODE" "$GITHUB_RUN_ID" > "/tmp/state-tree/episodes/ep$EP/status.json"
+          cp workspace/episodes/ep$EP/*.{md,srt,json} "/tmp/state-tree/episodes/ep$EP/" 2>/dev/null || true
+          STAGE="completed"; [ "$MODE" = "preview" ] && STAGE="preview_ready"
+          printf '{"episode":"%s","stage":"%s","mode":"%s"}\n' "$EP" "$STAGE" "$MODE" > "/tmp/state-tree/episodes/ep$EP/status.json"
           cd /tmp/state-tree
           git config user.name "battery1persen-bot"
           git config user.email "bot@users.noreply.github.com"
           git add .
-          git diff --cached --quiet || (git commit -m "chore(state): archive ep$EP ($STAGE)" && git push origin HEAD:state)
+          git diff --cached --quiet || (git commit -m "chore(state): archive ep$EP ($MODE)" && git push origin HEAD:state)
 
-      - name: 5. Kirim Preview
+      - name: Send Preview to Telegram
         if: success() && env.MODE == 'preview'
         run: |
           EP=$(printf "%03d" "$((10#$RAW_EP))")
           python pipeline/6_telegram_notify.py --status preview --episode "$EP" --outdir "workspace/episodes/ep$EP" --chat-id "$CID" --mode "preview"
 
-      - name: 5. Kirim Hasil Final
+      - name: Upload Final MP4 to Release & Telegram
         if: success() && env.MODE != 'preview'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -139,7 +123,7 @@ jobs:
           gh release create "ep-$EP" "$MP4" --title "Episode $EP" --notes "Rendered via GitHub Bot" || gh release upload "ep-$EP" "$MP4" --clobber
           python pipeline/6_telegram_notify.py --status success --episode "$EP" --outdir "workspace/episodes/ep$EP" --chat-id "$CID" --mode "full"
 
-      - name: Laporkan Kegagalan
+      - name: Notify Failed
         if: failure()
         run: |
           EP=$(printf "%03d" "$((10#$RAW_EP))")
