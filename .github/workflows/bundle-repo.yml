@@ -1,0 +1,52 @@
+name: Auto Bundle Repo
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  bundle:
+    runs-on: ubuntu-latest
+    env:
+      TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+      TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Generate REPO_BUNDLE.md
+        run: |
+          python - << 'PY'
+          import pathlib
+          root, out = pathlib.Path("."), pathlib.Path("REPO_BUNDLE.md")
+          skip_dirs = {".git", "node_modules", "__pycache__", "workspace"}
+          skip_ext = (".ttf", ".woff", ".woff2", ".png", ".jpg", ".jpeg", ".webp", ".gif", ".wav", ".mp3", ".mp4", ".zip")
+          fence = "`" * 3
+          files = [p for p in sorted(root.rglob("*")) if p.is_file() and not any(d in skip_dirs for d in p.parts) and p.name not in {"REPO_BUNDLE.md", "package-lock.json"} and p.suffix.lower() not in skip_ext]
+          with out.open("w", encoding="utf-8") as f:
+              f.write("# REPO_BUNDLE — battery1persen-studio\n\n")
+              for p in files:
+                  f.write(f"## {p.as_posix()}\n\n{fence}\n{p.read_text(encoding='utf-8', errors='replace')}\n{fence}\n\n")
+          print(f"[OK] Bundled {len(files)} files -> {out} ({out.stat().st_size} bytes)")
+          PY
+      - name: Save REPO_BUNDLE.md to Branch state
+        run: |
+          git fetch origin state
+          git worktree add /tmp/state-tree origin/state
+          cp REPO_BUNDLE.md /tmp/state-tree/REPO_BUNDLE.md
+          cd /tmp/state-tree
+          git config user.name "battery1persen-bot"
+          git config user.email "bot@users.noreply.github.com"
+          git add REPO_BUNDLE.md
+          git diff --cached --quiet || (git commit -m "chore(state): update REPO_BUNDLE.md" && git push origin HEAD:state)
+      - name: Send REPO_BUNDLE.md to Telegram
+        if: env.TELEGRAM_BOT_TOKEN != '' && env.TELEGRAM_CHAT_ID != ''
+        run: |
+          curl -fsSL -X POST "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendDocument" \
+            -F "chat_id=${TELEGRAM_CHAT_ID}" \
+            -F "document=@REPO_BUNDLE.md" \
+            -F "caption=📦 REPO_BUNDLE.md (${GITHUB_SHA::7})" >/dev/null
