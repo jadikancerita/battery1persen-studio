@@ -1,8 +1,8 @@
 # REPO_BUNDLE — battery1persen-studio
 
-- **Versi Bundle:** `v11-d870b97`
-- **Diperbarui:** `2026-12-11 19:27:45 WIB`
-- **Perubahan:** test(ep020): verify preflight, golden parity, and preview render (Tahap 6)
+- **Versi Bundle:** `v12-8e8edd0`
+- **Diperbarui:** `2026-12-11 19:55:42 WIB`
+- **Perubahan:** fix(stage): define by in MB.drawLimbs to prevent ReferenceError during render
 - **Raw URL:** https://raw.githubusercontent.com/jadikancerita/battery1persen-studio/state/REPO_BUNDLE.md
 
 ---
@@ -1476,6 +1476,7 @@ MB.drawFace = (ctx, eyeY, p) => {
 };
 
 MB.drawLimbs = (ctx, bx, bw, bh, sit, sprawl, armPose, legPose, phase) => {
+  const by = -(Number(bh) || 230) / 2;
   const baseTop = bh / 2 - 4, blend = Math.max(sit, sprawl);
   [-1, 1].forEach((side, idx) => {
     const lx = side * 36, dangleY = legPose === "fly_dangle" ? Math.sin(phase * 3.8 + idx * Math.PI) * 5 : 0;
