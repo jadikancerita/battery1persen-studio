@@ -7,11 +7,11 @@
   {
     "word": "parkiran",
     "start": 0.12,
-    "end": 0.54
+    "end": 0.56
   },
   {
     "word": "ada",
-    "start": 0.54,
+    "start": 0.56,
     "end": 0.92
   },
   {
@@ -62,16 +62,16 @@
   {
     "word": "dengan",
     "start": 3.68,
-    "end": 4.02
+    "end": 4.0
   },
   {
     "word": "pede",
-    "start": 4.02,
+    "start": 4.0,
     "end": 4.4
   },
   {
     "word": "ternyata",
-    "start": 6.14,
+    "start": 6.18,
     "end": 6.9
   },
   {
@@ -117,11 +117,11 @@
   {
     "word": "belakang",
     "start": 9.96,
-    "end": 10.2
+    "end": 10.18
   },
   {
     "word": "gue",
-    "start": 10.2,
+    "start": 10.18,
     "end": 10.4
   },
   {
@@ -151,7 +151,7 @@
   },
   {
     "word": "mau",
-    "start": 14.94,
+    "start": 14.96,
     "end": 15.06
   },
   {
@@ -177,11 +177,11 @@
   {
     "word": "banget",
     "start": 17.2,
-    "end": 17.44
+    "end": 17.42
   },
   {
     "word": "akhirnya",
-    "start": 18.72,
+    "start": 18.52,
     "end": 19.24
   },
   {
@@ -202,11 +202,11 @@
   {
     "word": "pura",
     "start": 21.26,
-    "end": 21.48
+    "end": 21.46
   },
   {
     "word": "pura",
-    "start": 21.48,
+    "start": 21.46,
     "end": 21.6
   },
   {
@@ -246,12 +246,12 @@
   },
   {
     "word": "sampai",
-    "start": 24.54,
-    "end": 25.06
+    "start": 24.56,
+    "end": 25.08
   },
   {
     "word": "tengah",
-    "start": 25.06,
+    "start": 25.08,
     "end": 25.56
   },
   {
@@ -362,7 +362,7 @@
   {
     "word": "ya",
     "start": 36.94,
-    "end": 37.54
+    "end": 37.52
   },
   {
     "word": "gue",
@@ -397,7 +397,7 @@
   {
     "word": "pelan",
     "start": 42.59,
-    "end": 43.73
+    "end": 43.31
   },
   {
     "word": "ya",
@@ -416,12 +416,12 @@
   },
   {
     "word": "besok",
-    "start": 47.55,
-    "end": 48.27
+    "start": 47.79,
+    "end": 48.19
   },
   {
     "word": "besok",
-    "start": 48.27,
+    "start": 48.19,
     "end": 48.99
   },
   {
@@ -482,6 +482,6 @@
   {
     "word": "aja",
     "start": 53.15,
-    "end": 53.31
+    "end": 53.29
   }
 ]
