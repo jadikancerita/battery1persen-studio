@@ -1,0 +1,432 @@
+[
+  {
+    "word": "tadi",
+    "start": 0.0,
+    "end": 0.34
+  },
+  {
+    "word": "siang",
+    "start": 0.34,
+    "end": 1.02
+  },
+  {
+    "word": "di",
+    "start": 1.02,
+    "end": 1.2
+  },
+  {
+    "word": "parkiran",
+    "start": 1.2,
+    "end": 1.72
+  },
+  {
+    "word": "ada",
+    "start": 1.72,
+    "end": 2.48
+  },
+  {
+    "word": "orang",
+    "start": 2.48,
+    "end": 2.84
+  },
+  {
+    "word": "dada",
+    "start": 3.42,
+    "end": 3.74
+  },
+  {
+    "word": "dada",
+    "start": 3.74,
+    "end": 4.0
+  },
+  {
+    "word": "senyumnya",
+    "start": 4.5,
+    "end": 5.42
+  },
+  {
+    "word": "lebar",
+    "start": 5.42,
+    "end": 5.7
+  },
+  {
+    "word": "banget",
+    "start": 5.7,
+    "end": 5.98
+  },
+  {
+    "word": "lagi",
+    "start": 5.98,
+    "end": 6.3
+  },
+  {
+    "word": "ya",
+    "start": 7.26,
+    "end": 7.94
+  },
+  {
+    "word": "aku",
+    "start": 8.08,
+    "end": 8.2
+  },
+  {
+    "word": "bales",
+    "start": 8.2,
+    "end": 8.52
+  },
+  {
+    "word": "dong",
+    "start": 8.52,
+    "end": 8.7
+  },
+  {
+    "word": "semangat",
+    "start": 9.42,
+    "end": 9.96
+  },
+  {
+    "word": "eh",
+    "start": 10.84,
+    "end": 10.98
+  },
+  {
+    "word": "ternyata",
+    "start": 11.56,
+    "end": 12.12
+  },
+  {
+    "word": "buat",
+    "start": 12.12,
+    "end": 13.0
+  },
+  {
+    "word": "orang",
+    "start": 13.0,
+    "end": 13.2
+  },
+  {
+    "word": "di",
+    "start": 13.2,
+    "end": 13.38
+  },
+  {
+    "word": "belakangku",
+    "start": 13.38,
+    "end": 13.98
+  },
+  {
+    "word": "terus",
+    "start": 16.06,
+    "end": 16.54
+  },
+  {
+    "word": "tangan",
+    "start": 16.54,
+    "end": 17.68
+  },
+  {
+    "word": "yang",
+    "start": 17.68,
+    "end": 17.86
+  },
+  {
+    "word": "udah",
+    "start": 17.86,
+    "end": 18.18
+  },
+  {
+    "word": "di",
+    "start": 18.18,
+    "end": 18.34
+  },
+  {
+    "word": "atas",
+    "start": 18.34,
+    "end": 18.58
+  },
+  {
+    "word": "ini",
+    "start": 18.58,
+    "end": 18.74
+  },
+  {
+    "word": "mau",
+    "start": 18.74,
+    "end": 18.92
+  },
+  {
+    "word": "dikemanain",
+    "start": 18.92,
+    "end": 19.46
+  },
+  {
+    "word": "ya",
+    "start": 20.52,
+    "end": 20.76
+  },
+  {
+    "word": "pura",
+    "start": 20.86,
+    "end": 21.02
+  },
+  {
+    "word": "pura",
+    "start": 21.02,
+    "end": 21.22
+  },
+  {
+    "word": "benarin",
+    "start": 21.22,
+    "end": 21.6
+  },
+  {
+    "word": "rambut",
+    "start": 21.6,
+    "end": 22.1
+  },
+  {
+    "word": "masalahnya",
+    "start": 24.1,
+    "end": 24.82
+  },
+  {
+    "word": "aku",
+    "start": 24.82,
+    "end": 25.54
+  },
+  {
+    "word": "masih",
+    "start": 25.54,
+    "end": 25.76
+  },
+  {
+    "word": "pake",
+    "start": 25.76,
+    "end": 25.94
+  },
+  {
+    "word": "helm",
+    "start": 25.94,
+    "end": 26.3
+  },
+  {
+    "word": "sekarang",
+    "start": 29.22,
+    "end": 29.62
+  },
+  {
+    "word": "udah",
+    "start": 29.62,
+    "end": 29.76
+  },
+  {
+    "word": "jam",
+    "start": 29.76,
+    "end": 29.96
+  },
+  {
+    "word": "sebelas",
+    "start": 29.96,
+    "end": 30.26
+  },
+  {
+    "word": "dan",
+    "start": 31.24,
+    "end": 31.48
+  },
+  {
+    "word": "aku",
+    "start": 31.48,
+    "end": 31.66
+  },
+  {
+    "word": "masih",
+    "start": 31.66,
+    "end": 31.86
+  },
+  {
+    "word": "mikir",
+    "start": 31.86,
+    "end": 32.3
+  },
+  {
+    "word": "orang",
+    "start": 33.3,
+    "end": 33.62
+  },
+  {
+    "word": "itu",
+    "start": 33.62,
+    "end": 33.76
+  },
+  {
+    "word": "inget",
+    "start": 33.76,
+    "end": 34.12
+  },
+  {
+    "word": "gak",
+    "start": 34.12,
+    "end": 34.26
+  },
+  {
+    "word": "ya",
+    "start": 34.26,
+    "end": 34.5
+  },
+  {
+    "word": "jangan",
+    "start": 35.08,
+    "end": 35.28
+  },
+  {
+    "word": "jangan",
+    "start": 35.28,
+    "end": 35.6
+  },
+  {
+    "word": "lagi",
+    "start": 35.6,
+    "end": 35.84
+  },
+  {
+    "word": "diceritain",
+    "start": 35.84,
+    "end": 36.54
+  },
+  {
+    "word": "tadi",
+    "start": 37.1,
+    "end": 37.64
+  },
+  {
+    "word": "ada",
+    "start": 37.64,
+    "end": 38.26
+  },
+  {
+    "word": "orang",
+    "start": 38.26,
+    "end": 38.52
+  },
+  {
+    "word": "benarin",
+    "start": 38.52,
+    "end": 38.88
+  },
+  {
+    "word": "rambut",
+    "start": 38.88,
+    "end": 39.62
+  },
+  {
+    "word": "di",
+    "start": 40.0,
+    "end": 40.3
+  },
+  {
+    "word": "helm",
+    "start": 40.3,
+    "end": 40.66
+  },
+  {
+    "word": "segmen",
+    "start": 44.36,
+    "end": 45.08
+  },
+  {
+    "word": "empat",
+    "start": 45.08,
+    "end": 45.36
+  },
+  {
+    "word": "pasrah",
+    "start": 45.9,
+    "end": 46.44
+  },
+  {
+    "word": "total",
+    "start": 46.44,
+    "end": 46.84
+  },
+  {
+    "word": "yaudahlah",
+    "start": 50.78,
+    "end": 51.5
+  },
+  {
+    "word": "mulai",
+    "start": 51.68,
+    "end": 52.28
+  },
+  {
+    "word": "besok",
+    "start": 52.28,
+    "end": 52.76
+  },
+  {
+    "word": "kalau",
+    "start": 53.26,
+    "end": 53.4
+  },
+  {
+    "word": "ada",
+    "start": 53.4,
+    "end": 53.54
+  },
+  {
+    "word": "yang",
+    "start": 53.54,
+    "end": 53.7
+  },
+  {
+    "word": "dada",
+    "start": 53.7,
+    "end": 54.0
+  },
+  {
+    "word": "diamin",
+    "start": 54.56,
+    "end": 55.14
+  },
+  {
+    "word": "aja",
+    "start": 55.14,
+    "end": 55.38
+  },
+  {
+    "word": "paling",
+    "start": 60.12,
+    "end": 60.44
+  },
+  {
+    "word": "nanti",
+    "start": 60.44,
+    "end": 60.66
+  },
+  {
+    "word": "dikira",
+    "start": 60.66,
+    "end": 60.96
+  },
+  {
+    "word": "sombong",
+    "start": 60.96,
+    "end": 61.54
+  },
+  {
+    "word": "terus",
+    "start": 62.88,
+    "end": 63.6
+  },
+  {
+    "word": "kepikiran",
+    "start": 63.6,
+    "end": 64.24
+  },
+  {
+    "word": "lagi",
+    "start": 64.24,
+    "end": 64.6
+  }
+]
