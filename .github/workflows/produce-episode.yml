@@ -89,7 +89,7 @@ jobs:
           run_step "1_generate_script_vo" python pipeline/1_generate_script_vo.py --episode "$EP" --topic "$TOPIC" --script-file "$MD_IN" --vo-file "$VO_IN" --outdir "$OUTDIR"
           run_step "2_subtitle_engine" python pipeline/2_subtitle_engine.py --wav "$OUTDIR/vo.wav" --meta "$OUTDIR/meta.json" --outdir "$OUTDIR"
           run_step "3_validate_sync" python pipeline/3_validate_sync.py --outdir "$OUTDIR"
-          run_step "4_render_frames" node pipeline/4_render_frames.js --html "master-base/index.html" --registry "master-base/assets_library.json" --outdir "$OUTDIR" --submode "clean_srt" --mode "$MODE"
+          run_step "4_render_frames" node pipeline/4_render_frames.js --html "master-base/index.html" --registry "master-base/assets_library.json" --outdir "$OUTDIR" --submode "word_pill" --mode "$MODE"
           run_step "5_mux_ffmpeg" bash pipeline/5_mux_ffmpeg.sh "$EP" "$OUTDIR" "$MODE"
 
       - name: Save Light Metadata to Branch state

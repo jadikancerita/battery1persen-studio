@@ -16,7 +16,7 @@ function parseArgs() {
   const htmlPath = path.resolve(args.html || "master-base/index.html");
   const registryPath = path.resolve(args.registry || "master-base/assets_library.json");
   const outDir = path.resolve(args.outdir);
-  const subtitleMode = args.submode || "clean_srt";
+  const subtitleMode = args.submode || "word_pill";
   const mode = (args.mode || "full").toLowerCase();
   const isPreview = mode === "preview";
 

@@ -566,5 +566,80 @@
     "galon_kosong": [],
     "mie_instan": [],
     "laptop_kerja": []
+  },
+  "exprs": {
+    "neutral": {},
+    "confident": {
+      "lidDrop": 0.42,
+      "pupilR": 4.8,
+      "eyeLookX": 1.0,
+      "eyeLookY": 0.5,
+      "earDroop": 0.05,
+      "smile": 0.72,
+      "browMode": "raised"
+    },
+    "embarrassed": {
+      "lidDrop": 0.68,
+      "pupilR": 5.2,
+      "eyeLookX": -3.2,
+      "eyeLookY": 3.4,
+      "earDroop": 0.58,
+      "smile": 0.18,
+      "browMode": "sad_tilt"
+    },
+    "shocked": {
+      "lidDrop": 0.22,
+      "pupilR": 5.5,
+      "eyeLookX": 0.0,
+      "eyeLookY": 0.0,
+      "earDroop": 0.0,
+      "smile": 0.05,
+      "browMode": "raised"
+    },
+    "deadpan": {
+      "lidDrop": 0.78,
+      "pupilR": 4.3,
+      "eyeLookX": 0.0,
+      "eyeLookY": 2.2,
+      "earDroop": 0.35,
+      "smile": 0.12,
+      "browMode": "flat"
+    },
+    "smug": {
+      "lidDrop": 0.52,
+      "pupilR": 4.6,
+      "eyeLookX": 2.0,
+      "eyeLookY": 1.0,
+      "earDroop": 0.1,
+      "smile": 0.68,
+      "browMode": "curious"
+    },
+    "sad": {
+      "lidDrop": 0.82,
+      "pupilR": 4.5,
+      "eyeLookX": 0.0,
+      "eyeLookY": 3.5,
+      "earDroop": 0.62,
+      "smile": 0.1,
+      "browMode": "sad_tilt"
+    },
+    "panic": {
+      "lidDrop": 0.28,
+      "pupilR": 5.4,
+      "eyeLookX": -2.0,
+      "eyeLookY": 1.5,
+      "earDroop": 0.12,
+      "smile": 0.05,
+      "browMode": "furrowed"
+    },
+    "sleepy_heavy": {
+      "lidDrop": 0.88,
+      "pupilR": 4.2,
+      "eyeLookX": 0.0,
+      "eyeLookY": 3.8,
+      "earDroop": 0.55,
+      "smile": 0.2,
+      "browMode": "sleepy"
+    }
   }
 }

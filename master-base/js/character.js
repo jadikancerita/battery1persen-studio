@@ -140,7 +140,7 @@ MB.drawFace = (ctx, eyeY, p) => {
     MB.drawCleanInkLine(ctx, ex - r - 1, lidY, ex + r + 1, lidY + side * 1.2, { width: 3.8, amp: 0.7, overshoot: 2.2, seed: 85 + idx });
     MB.drawCleanInkLine(ctx, ex - 11, eyeY + r + 4, ex + 11, eyeY + r + 4.3, { width: 1.85, color: "rgba(29,27,25,0.44)", amp: 0.55, overshoot: 1.4, seed: 88 + idx });
     MB.drawCleanInkLine(ctx, ex - 8, eyeY + r + 8.5, ex + 8, eyeY + r + 8.2, { width: 1.35, color: "rgba(29,27,25,0.28)", amp: 0.5, overshoot: 1.1, seed: 90 + idx });
-    const browDy = p.browMode === "curious" ? (side === 1 ? -5 : -2) : (p.browMode === "empathetic" ? -3 * side : (p.browMode === "warm" ? -2 : 0));
+    const browDy = p.browMode === "curious" ? (side === 1 ? -5 : -2) : (p.browMode === "empathetic" || p.browMode === "sad_tilt" ? -3 * side : (p.browMode === "warm" ? -2 : (p.browMode === "raised" ? -5 : (p.browMode === "furrowed" ? 3 * side : (p.browMode === "flat" ? 1.5 : 0)))));
     MB.drawCleanInkLine(ctx, ex - 13, eyeY - r - 9 + browDy, ex + 13, eyeY - r - 10 - browDy * 0.5, { width: 3.8, amp: 0.8, overshoot: 1.8, seed: 92 + idx });
     const wx0 = side * 54;
     MB.drawCleanInkLine(ctx, wx0, eyeY + 18, wx0 + side * 16, eyeY + 15, { width: 2.0, color: "rgba(29,27,25,0.55)", amp: 0.5, overshoot: 1.2, seed: 95 + idx });

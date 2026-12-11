@@ -35,40 +35,43 @@
   };
 
   window.initEpisode = bundle => {
-    if (bundle.assetsRegistry?.poses) {
+    if (bundle.assetsRegistry) {
       REGISTRY = {
-        poses: { ...MB.DEFAULT_REGISTRY.poses, ...bundle.assetsRegistry.poses },
+        poses: { ...MB.DEFAULT_REGISTRY.poses, ...(bundle.assetsRegistry.poses || {}) },
+        exprs: { ...MB.DEFAULT_REGISTRY.exprs, ...(bundle.assetsRegistry.exprs || {}) },
         shots: { ...MB.DEFAULT_REGISTRY.shots, ...(bundle.assetsRegistry.shots || {}) },
-        props: { ...MB.DEFAULT_REGISTRY.props, ...(bundle.assetsRegistry.props || {}) }
+        props: { ...MB.DEFAULT_REGISTRY.props, ...(bundle.assetsRegistry.props || {}) },
+        bgPalettes: { ...MB.BG_PALETTES, ...(bundle.assetsRegistry.bgPalettes || {}) }
       };
     }
     state.voDurationSec = Number(bundle.voDurationSec || 10);
-    state.dirs = MB.parseDirs(bundle.script);
+    state.dirs = MB.parseDirs(bundle.script, REGISTRY.bgPalettes);
     state.words = (bundle.words || []).map(w => Object.freeze({ word: MB.cleanText(w.word), start: +w.start, end: +w.end }));
     state.env = bundle.audioEnvelope || [];
     state.subtitleMode = bundle.subtitleMode || "clean_srt";
+
     const hdr = document.getElementById("headerTitle");
     if (hdr && bundle.episodeNum) hdr.textContent = `battery1persen · #${bundle.episodeNum} ${bundle.episodeTitle || ""}`.trim();
+
     const rawCues = MB.parseSrt(bundle.srt);
-    state.cues = rawCues.map((c, i) => {
-      const d = state.dirs[Math.min(state.dirs.length - 1, Math.floor((i / Math.max(1, rawCues.length)) * state.dirs.length))];
-      return Object.freeze({ ...c, ...d });
-    });
+    state.cues = MB.alignCuesToDirs(rawCues, state.dirs);
     return window.validateSyncIntegrity();
   };
 
   window.renderFrameAt = (frameIdx, fps = 30) => {
     const dt = 1 / fps, tAudio = frameIdx * dt;
     const activeCue = state.cues.find(c => tAudio >= c.start && tAudio <= c.end) || null;
-    const refCue = activeCue || [...state.cues].reverse().find(c => tAudio >= c.start) || state.cues[0] || { pose: "bungkuk_lelah", shot: "medium_follow", prop: "none", bg: [245, 224, 152] };
+    const refCue = activeCue || [...state.cues].reverse().find(c => tAudio >= c.start) || state.cues[0] || { pose: "bungkuk_lelah", expr: "", shot: "medium_follow", prop: "none", bg: [245, 224, 152] };
 
     for (let c = 0; c < 3; c++) curBg[c] = MB.lerp(curBg[c], refCue.bg[c], 0.08);
     ctx.fillStyle = `rgb(${Math.round(curBg[0])},${Math.round(curBg[1])},${Math.round(curBg[2])})`;
     ctx.fillRect(0, 0, W, H);
 
     const p = REGISTRY.poses[refCue.pose] || Object.values(REGISTRY.poses)[0];
+    const exObj = (refCue.expr && REGISTRY.exprs && REGISTRY.exprs[refCue.expr]) ? REGISTRY.exprs[refCue.expr] : null;
     const env = state.env[frameIdx] || { open: 0, shape: "closed" };
     const nod = MB.computeMicroSleepNod(tAudio, p.nodAmp ?? 1.0, Boolean(activeCue) && env.open >= 0.14);
+
     const ph = tAudio * 2.05, br = Math.sin(ph);
     const ex = p.motion === "waddle" ? Math.sin(ph * 2.1) * 14 : (p.motion === "sway" ? Math.sin(ph * 1.7) * 8 : 0);
     const ey = p.motion === "waddle" ? -Math.abs(Math.cos(ph * 2.1)) * 5 : (p.motion === "hover" ? Math.sin(ph * 1.45) * 5 : br * 2.2);
@@ -79,9 +82,18 @@
     const slouch = sp.slouch.step((p.slouchH || 8) + nod.droop * 5, dt);
     const sit = sp.sit.step(p.sitBlend || 0, dt), sprawl = sp.sprawl.step(p.sprawlBlend || 0, dt), fly = sp.fly.step(p.flyHeight || 0, dt);
     const wingAng = sp.wingAng.step((p.wingAngle ?? 0.22) + br * 0.04, dt), wingDroop = sp.wingDroop.step(p.wingDroop ?? 0.1, dt);
-    const lid = sp.lid.step(p.lidDrop ?? 0.74, dt), pupilR = sp.pupil.step(p.pupilR ?? 4.5, dt);
-    const lookX = sp.lx.step(p.eyeLookX ?? 0, dt), lookY = sp.ly.step(p.eyeLookY ?? 2.4, dt);
-    const ear = sp.ear.step((p.earDroop ?? 0.2) + nod.droop * 0.14, dt), smile = sp.smile.step(p.smile ?? 0.35, dt);
+
+    const tLid = exObj?.lidDrop ?? p.lidDrop ?? 0.74;
+    const tPupil = exObj?.pupilR ?? p.pupilR ?? 4.5;
+    const tLookX = exObj?.eyeLookX ?? p.eyeLookX ?? 0;
+    const tLookY = exObj?.eyeLookY ?? p.eyeLookY ?? 2.4;
+    const tEar = exObj?.earDroop ?? p.earDroop ?? 0.2;
+    const tSmile = exObj?.smile ?? p.smile ?? 0.35;
+    const activeBrow = exObj?.browMode || p.browMode || "sleepy";
+
+    const lid = sp.lid.step(tLid, dt), pupilR = sp.pupil.step(tPupil, dt);
+    const lookX = sp.lx.step(tLookX, dt), lookY = sp.ly.step(tLookY, dt);
+    const ear = sp.ear.step(tEar + nod.droop * 0.14, dt), smile = sp.smile.step(tSmile, dt);
 
     const s = REGISTRY.shots[refCue.shot] || REGISTRY.shots.medium_follow;
     const headY = cy - (230 - slouch) * 0.16;
@@ -101,6 +113,7 @@
     ctx.fillStyle = `rgba(29,27,25,${(0.14 * shadowScale).toFixed(3)})`;
     ctx.beginPath(); ctx.ellipse(cx, groundY, 96 * (1 + sprawl * 0.3) * shadowScale, 15 * shadowScale, 0, 0, Math.PI * 2); ctx.fill();
     MB.drawCleanInkLine(ctx, cx - 98 * shadowScale, groundY + 1, cx + 104 * shadowScale, groundY, { width: 3.3, color: `rgba(29,27,25,${(0.52 * shadowScale).toFixed(3)})`, amp: 1.15, overshoot: 4.0, seed: 91 });
+
     ctx.font = '15px "Patrick Hand", cursive'; ctx.fillStyle = "rgba(29,27,25,0.42)"; ctx.textAlign = "center"; ctx.fillText("@jadikancerita", 254, 754);
 
     const bw = 152 + sprawl * 10, bh = 230 - slouch, bx = -bw / 2, by = -bh / 2;
@@ -118,7 +131,7 @@
     MB.drawCleanInkLine(ctx, barX + 2, barY - 4, barX + barW - 2, barY - 4, { width: 2.1, color: "rgba(29,27,25,0.42)", amp: 0.6, overshoot: 1.6, seed: 48 });
     ctx.font = 'bold 24px "Patrick Hand", cursive'; ctx.fillStyle = `rgba(185,42,35,${pulse.toFixed(2)})`; ctx.textAlign = "center"; ctx.textBaseline = "bottom"; ctx.fillText("1%", 0, barY - 5);
 
-    MB.drawFace(ctx, by + bh * 0.36, { lidDrop: lid, pupilR, eyeLookX: lookX, eyeLookY: lookY, browMode: p.browMode || "sleepy", smile, mouthOpen: env.open, mouthShape: env.shape, phase: ph, nodDroop: nod.droop });
+    MB.drawFace(ctx, by + bh * 0.36, { lidDrop: lid, pupilR, eyeLookX: lookX, eyeLookY: lookY, browMode: activeBrow, smile, mouthOpen: env.open, mouthShape: env.shape, phase: ph, nodDroop: nod.droop });
     MB.drawLimbs(ctx, bx, bw, bh, sit, sprawl, p.armPose || "droop", p.legPose || "stand", ph);
     ctx.restore();
 

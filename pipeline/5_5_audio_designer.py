@@ -64,7 +64,14 @@ def add_sfx_layers(buf, script_md: str, srt_text: str):
                 buf[s0 + k] += math.sin(2.0 * math.pi * 1350.0 * (k / SR)) * env * 0.045
 
     blocks = [b.strip() for b in re.split(r"\r?\n\s*\r?\n", srt_text.strip()) if b.strip()]
-    dir_lines = [l.strip() for l in script_md.splitlines() if l.strip().startswith("[")]
+    dir_lines = []
+_cur_tag = ""
+for _raw in script_md.splitlines():
+    _s = _raw.strip()
+    if _s.startswith("[POSE:"):
+        _cur_tag = _s
+    elif _s.startswith('"') and _s.endswith('"') and len(_s) > 2:
+        dir_lines.append(_cur_tag)
     for idx, blk in enumerate(blocks):
         lines = blk.splitlines()
         if len(lines) < 2: continue
