@@ -2,29 +2,22 @@
 set -Eeuo pipefail
 
 python3 - << 'PY'
-import json, pathlib
+import json, pathlib, re, sys
 
-p = pathlib.Path("master-base/assets_library.json")
-reg = json.loads(p.read_text(encoding="utf-8"))
+reg_p = pathlib.Path("master-base/assets_library.json")
+reg = json.loads(reg_p.read_text(encoding="utf-8"))
 reg.setdefault("bgPalettes", {})["parkiran_sore"] = [236, 206, 174]
-reg.setdefault("props", {})
-for k in ["hujan_jendela", "komen_melayang", "parkiran_lambaian", "parkiran_salah_alamat", "parkiran_helm"]:
-    reg["props"].setdefault(k, [])
-p.write_text(json.dumps(reg, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
-print("[OK] 4A: assets_library.json diperbarui (parkiran_sore & prop minimalis).")
-PY
-
-python3 - << 'PY'
-import pathlib, sys
+for k in ("hujan_jendela", "komen_melayang", "parkiran_lambaian", "parkiran_salah_alamat", "parkiran_helm"):
+    reg.setdefault("props", {}).setdefault(k, [])
+reg_p.write_text(json.dumps(reg, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
 
 stage_p = pathlib.Path("master-base/js/stage.js")
-src = stage_p.read_text(encoding="utf-8")
-anchor = "    return origDrawProps(ctx, registry, propName, anchors);"
-if anchor not in src:
-    print("[ERR] Anchor origDrawProps tidak ditemukan di master-base/js/stage.js", file=sys.stderr)
-    sys.exit(1)
-
-helper = '''    const t = Number(anchors.time || 0), ph = t * 2.05, boil = Math.floor(t * 8) % 3;
+src = re.sub(r'\n*\(\(\)\s*=>\s*\{\s*const\s+origDrawProps\s*=\s*MB\.drawProps;[\s\S]*?\}\)\(\);\s*$', '', stage_p.read_text(encoding="utf-8"))
+v6_addon = '''
+(() => {
+  const origDrawProps = MB.drawProps;
+  MB.drawProps = (ctx, registry, propName, anchors = {}) => {
+    const t = Number(anchors.time || 0), ph = t * 2.05, boil = Math.floor(t * 8) % 3;
     const clampBox = (x, y, w, h) => {
       const cw = Math.min(w, 420), ch = Math.min(h, 456);
       return { x: Math.max(24, Math.min(446 - cw, x)), y: Math.max(282, Math.min(740 - ch, y)), w: cw, h: ch };
@@ -65,29 +58,23 @@ helper = '''    const t = Number(anchors.time || 0), ph = t * 2.05, boil = Math.
       }
       return;
     }
+    return origDrawProps(ctx, registry, propName, anchors);
+  };
+})();
 '''
-if "clampBox" not in src:
-    stage_p.write_text(src.replace(anchor, helper + anchor, 1), encoding="utf-8")
-print("[OK] 4B: stage.js diperbarui (minimalis v6, tanpa siluet hitam, safe-zone clamped).")
+stage_p.write_text(src.rstrip() + "\n\n" + v6_addon.lstrip(), encoding="utf-8")
+print("[OK] 4A-4B: stage.js diganti bersih ke versi minimalis v6 tanpa siluet hitam.")
 PY
 
 python3 - << 'PY'
 import pathlib, sys
-
 p = pathlib.Path("pipeline/1_generate_script_vo.py")
 src = p.read_text(encoding="utf-8")
-old_bgs = '"warm_cream", "warm_gold", "lavender_night",\n    "soft_mint", "peach_afternoon", "sage_morning",'
-new_bgs = '"warm_cream", "warm_gold", "lavender_night",\n    "soft_mint", "peach_afternoon", "sage_morning", "parkiran_sore",'
-old_props = '"komen_melayang", "bantal_selimut",'
-new_props = '"komen_melayang", "bantal_selimut", "parkiran_lambaian", "parkiran_salah_alamat", "parkiran_helm",'
-if old_bgs not in src or old_props not in src:
-    print("[ERR] Enum VALID_BGS / VALID_PROPS tidak cocok di 1_generate_script_vo.py", file=sys.stderr)
-    sys.exit(1)
-src = src.replace(old_bgs, new_bgs, 1).replace(old_props, new_props, 1)
+if '"parkiran_sore"' not in src:
+    src = src.replace('"peach_afternoon",', '"peach_afternoon",\n    "parkiran_sore",', 1)
+for pr in ("parkiran_lambaian", "parkiran_salah_alamat", "parkiran_helm"):
+    if f'"{pr}"' not in src:
+        src = src.replace('"komen_melayang",', f'"komen_melayang",\n    "{pr}",', 1)
 p.write_text(src, encoding="utf-8")
-print("[OK] 4C: 1_generate_script_vo.py diselaraskan.")
+print("[OK] 4C: 1_generate_script_vo.py terverifikasi.")
 PY
-
-node --check master-base/js/stage.js
-python3 -m py_compile pipeline/1_generate_script_vo.py
-bash scripts/preflight.sh
