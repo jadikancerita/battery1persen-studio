@@ -114,6 +114,52 @@ MB.drawSubtitle = (ctx, activeCue, words, tAudio, subtitleMode) => {
       }
       return;
     }
+    const customShapes = registry?.props?.[propName];
+    if (Array.isArray(customShapes) && customShapes.length > 0) {
+      ctx.save();
+      customShapes.forEach((sh, idx) => {
+        const ref = anchors?.[sh.anchor || "body"] || body;
+        const bobY = sh.floatAmp ? Math.sin(t * (sh.floatFreq || 2.2) + idx) * sh.floatAmp : 0;
+        const cw = Math.min(Number(sh.w || 40), 420), ch = Math.min(Number(sh.h || 30), 456);
+        const ox = Math.max(24, Math.min(446 - cw, ref.x + Number(sh.dx || 0)));
+        const oy = Math.max(282, Math.min(740 - ch, ref.y + Number(sh.dy || 0) + bobY));
+        ctx.save();
+        if (sh.fill) ctx.fillStyle = sh.fill;
+        if (sh.stroke) {
+          ctx.strokeStyle = sh.stroke;
+          ctx.lineWidth = Number(sh.lineWidth || 2.8);
+        }
+        const kind = sh.type || "rect";
+        if (kind === "rect") {
+          ctx.beginPath();
+          ctx.roundRect(ox, oy, Number(sh.w || 40), Number(sh.h || 30), Number(sh.r || 8));
+          if (sh.fill) ctx.fill();
+          if (sh.stroke) ctx.stroke();
+        } else if (kind === "circle") {
+          ctx.beginPath();
+          ctx.arc(ox, oy, Number(sh.r || 16), 0, Math.PI * 2);
+          if (sh.fill) ctx.fill();
+          if (sh.stroke) ctx.stroke();
+        } else if (kind === "line") {
+          MB.drawCleanInkLine(ctx, ox, oy, ref.x + Number(sh.dx2 ?? (Number(sh.dx || 0) + 30)), ref.y + Number(sh.dy2 ?? sh.dy ?? 0) + bobY, {
+            width: Number(sh.lineWidth || 3.0),
+            color: sh.stroke || "#1d1b19",
+            amp: 0.75,
+            overshoot: 2.0,
+            seed: 200 + idx
+          });
+        } else if (kind === "text" && sh.text) {
+          ctx.font = sh.font || 'bold 16px "Patrick Hand", cursive';
+          ctx.fillStyle = sh.fill || "#1d1b19";
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.fillText(String(sh.text), ox, oy);
+        }
+        ctx.restore();
+      });
+      ctx.restore();
+      return;
+    }
     return origDrawProps(ctx, registry, propName, anchors);
   };
 })();
