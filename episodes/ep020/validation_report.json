@@ -1,9 +1,9 @@
 {
   "valid": true,
-  "voDurationSec": 64.79,
+  "voDurationSec": 53.49,
   "fps": 30,
-  "totalFrames": 1944,
-  "cueCount": 21,
-  "wordCount": 86,
+  "totalFrames": 1605,
+  "cueCount": 20,
+  "wordCount": 97,
   "errors": []
 }
