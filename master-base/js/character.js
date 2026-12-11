@@ -164,6 +164,7 @@ MB.drawFace = (ctx, eyeY, p) => {
 };
 
 MB.drawLimbs = (ctx, bx, bw, bh, sit, sprawl, armPose, legPose, phase) => {
+  const ph = Number(phase) || 0;
   const by = -(Number(bh) || 230) / 2;
   const baseTop = bh / 2 - 4, blend = Math.max(sit, sprawl);
   [-1, 1].forEach((side, idx) => {
