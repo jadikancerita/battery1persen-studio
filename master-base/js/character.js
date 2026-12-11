@@ -179,6 +179,42 @@ MB.drawLimbs = (ctx, bx, bw, bh, sit, sprawl, armPose, legPose, phase) => {
   });
   const shY = -bh / 2 + bh * 0.50, wave = Math.sin(phase * 1.2) * 4.2;
   let lx1 = bx - 22, ly1 = shY + 44 + wave, rx1 = bx + bw + 22, ry1 = shY + 44 - wave;
+  if (["wave_hand", "freeze_up", "touch_helmet", "hold_phone", "sprawl_limp"].includes(armPose)) {
+    const shY = by + bh * 0.48;
+    const ink = { width: 4.4, color: "#1d1b19", amp: 0.9, overshoot: 2.5, seed: 31 };
+    if (armPose === "wave_hand") {
+      const wave = Math.sin(ph * 5.2) * 18;
+      MB.drawCleanInkLine(ctx, bx + 6, shY, bx - 16, by + bh * 0.74, ink);
+      MB.drawCleanInkLine(ctx, bx + bw - 6, shY - 2, bx + bw + 26, by + bh * 0.18, ink);
+      MB.drawCleanInkLine(ctx, bx + bw + 26, by + bh * 0.18, bx + bw + 34 + wave, by - bh * 0.08, { ...ink, seed: 37 });
+      MB.drawCleanInkLine(ctx, bx + bw + 44 + wave * 0.7, by - bh * 0.12, bx + bw + 52 + wave * 0.7, by - bh * 0.03, { width: 2.2, color: "rgba(29,27,25,0.55)", amp: 0.4, overshoot: 1, seed: 41 });
+    } else if (armPose === "freeze_up") {
+      MB.drawCleanInkLine(ctx, bx + 6, shY, bx - 20, by + bh * 0.66, ink);
+      MB.drawCleanInkLine(ctx, bx + bw - 6, shY - 2, bx + bw + 24, by + bh * 0.16, ink);
+      MB.drawCleanInkLine(ctx, bx + bw + 24, by + bh * 0.16, bx + bw + 20, by - bh * 0.06, { ...ink, seed: 43 });
+      MB.drawCleanInkLine(ctx, bx + bw + 32, by - bh * 0.10, bx + bw + 42, by - bh * 0.15, { width: 2.4, color: "#1d1b19", amp: 0.3, overshoot: 1, seed: 47 });
+      MB.drawCleanInkLine(ctx, bx + bw + 34, by - bh * 0.01, bx + bw + 45, by - bh * 0.01, { width: 2.4, color: "#1d1b19", amp: 0.3, overshoot: 1, seed: 49 });
+    } else if (armPose === "touch_helmet") {
+      const rub = Math.sin(ph * 3.6) * 3.5;
+      MB.drawCleanInkLine(ctx, bx + 6, shY + 2, bx - 14, by + bh * 0.76, ink);
+      MB.drawCleanInkLine(ctx, bx + bw - 6, shY - 2, bx + bw + 24, by + bh * 0.14, ink);
+      MB.drawCleanInkLine(ctx, bx + bw + 24, by + bh * 0.14, bx + bw * 0.56 + rub, by - 10, { ...ink, seed: 53 });
+    } else if (armPose === "hold_phone") {
+      MB.drawCleanInkLine(ctx, bx + 8, shY + 4, -14, by + bh * 0.62, ink);
+      MB.drawCleanInkLine(ctx, bx + bw - 8, shY + 4, 14, by + bh * 0.62, { ...ink, seed: 59 });
+      ctx.save();
+      ctx.fillStyle = "#2b2d38";
+      ctx.beginPath(); ctx.roundRect(-13, by + bh * 0.45, 26, 36, 5); ctx.fill();
+      ctx.fillStyle = "rgba(218, 240, 255, 0.90)";
+      ctx.beginPath(); ctx.roundRect(-10, by + bh * 0.47, 20, 30, 3); ctx.fill();
+      ctx.restore();
+    } else if (armPose === "sprawl_limp") {
+      MB.drawCleanInkLine(ctx, bx + 6, shY + 6, bx - 36, by + bh * 0.78, ink);
+      MB.drawCleanInkLine(ctx, bx + bw - 6, shY + 6, bx + bw + 36, by + bh * 0.78, { ...ink, seed: 61 });
+    }
+    return;
+  }
+
   if (armPose === "prop_chin") { lx1 = -14; ly1 = shY - 16; }
   else if (armPose === "fly_gentle") { lx1 = bx - 24; ly1 = shY + 26 + wave; rx1 = bx + bw + 24; ry1 = shY + 26 - wave; }
   else if (armPose === "heavy_droop") { lx1 = bx - 18; ly1 = shY + 56; rx1 = bx + bw + 18; ry1 = shY + 56; }

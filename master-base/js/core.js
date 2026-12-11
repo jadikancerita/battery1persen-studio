@@ -70,22 +70,25 @@
     const p = REGISTRY.poses[refCue.pose] || Object.values(REGISTRY.poses)[0];
     const exObj = (refCue.expr && REGISTRY.exprs && REGISTRY.exprs[refCue.expr]) ? REGISTRY.exprs[refCue.expr] : null;
     const env = state.env[frameIdx] || { open: 0, shape: "closed" };
-    const nod = MB.computeMicroSleepNod(tAudio, p.nodAmp ?? 1.0, Boolean(activeCue) && env.open >= 0.14);
+    const isFreeze = p.motion === "freeze";
+    const nod = isFreeze ? { droop: 0, snap: 0 } : MB.computeMicroSleepNod(tAudio, p.nodAmp ?? 1.0, Boolean(activeCue) && env.open >= 0.14);
 
-    const ph = tAudio * 2.05, br = Math.sin(ph);
-    const ex = p.motion === "waddle" ? Math.sin(ph * 2.1) * 14 : (p.motion === "sway" ? Math.sin(ph * 1.7) * 8 : 0);
-    const ey = p.motion === "waddle" ? -Math.abs(Math.cos(ph * 2.1)) * 5 : (p.motion === "hover" ? Math.sin(ph * 1.45) * 5 : br * 2.2);
+    const ph = tAudio * 2.05, br = isFreeze ? 0 : Math.sin(ph);
+    const ex = isFreeze ? 5 : (p.motion === "waddle" ? Math.sin(ph * 2.1) * 14 : (p.motion === "sway" ? Math.sin(ph * 1.7) * 8 : 0));
+    const ey = isFreeze ? -3 : (p.motion === "waddle" ? -Math.abs(Math.cos(ph * 2.1)) * 5 : (p.motion === "hover" ? Math.sin(ph * 1.45) * 5 : (p.motion === "nod_resign" ? Math.sin(ph * 0.85) * 3.4 : br * 2.2)));
+    const resignTilt = p.motion === "nod_resign" ? Math.sin(ph * 0.85) * 0.032 : (p.motion === "look_glance" ? Math.sin(ph * 1.15) * 0.018 : 0);
 
     const cx = sp.x.step(254 + ex, dt);
     const cy = sp.y.step(542 + (p.yOffset || 0) + ey + nod.droop * 6.5 - nod.snap * 2.5, dt);
-    const tilt = sp.tilt.step((p.tilt || 0) + br * 0.012 + nod.droop * 0.075 - nod.snap * 0.03, dt);
+    const tilt = sp.tilt.step((p.tilt || 0) + br * 0.012 + resignTilt + nod.droop * 0.075 - nod.snap * 0.03, dt);
     const slouch = sp.slouch.step((p.slouchH || 8) + nod.droop * 5, dt);
     const sit = sp.sit.step(p.sitBlend || 0, dt), sprawl = sp.sprawl.step(p.sprawlBlend || 0, dt), fly = sp.fly.step(p.flyHeight || 0, dt);
     const wingAng = sp.wingAng.step((p.wingAngle ?? 0.22) + br * 0.04, dt), wingDroop = sp.wingDroop.step(p.wingDroop ?? 0.1, dt);
 
     const tLid = exObj?.lidDrop ?? p.lidDrop ?? 0.74;
     const tPupil = exObj?.pupilR ?? p.pupilR ?? 4.5;
-    const tLookX = exObj?.eyeLookX ?? p.eyeLookX ?? 0;
+    const glanceX = p.motion === "look_glance" ? Math.sin(ph * 1.35) * 1.8 : 0;
+    const tLookX = (exObj?.eyeLookX ?? p.eyeLookX ?? 0) + glanceX;
     const tLookY = exObj?.eyeLookY ?? p.eyeLookY ?? 2.4;
     const tEar = exObj?.earDroop ?? p.earDroop ?? 0.2;
     const tSmile = exObj?.smile ?? p.smile ?? 0.35;
