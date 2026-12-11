@@ -1,8 +1,8 @@
 # REPO_BUNDLE — battery1persen-studio
 
-- **Versi Bundle:** `v4-6caa7bd`
-- **Diperbarui:** `2026-12-11 14:53:55 WIB`
-- **Perubahan:** feat: unify GitHub Actions and Telegram status format 2A with error log inspection
+- **Versi Bundle:** `v5-46485cc`
+- **Diperbarui:** `2026-12-11 18:28:21 WIB`
+- **Perubahan:** Revert "feat: unify GitHub Actions and Telegram status format 2A with error log inspection"
 - **Raw URL:** https://raw.githubusercontent.com/jadikancerita/battery1persen-studio/state/REPO_BUNDLE.md
 
 ---
@@ -184,8 +184,6 @@ jobs:
 
 ```
 name: Produce battery1persen Episode
-run-name: >-
-  🎬 Ep. #${{ inputs.episode_id || github.event.client_payload.episode_id || github.event.inputs.episode_id || '000' }} · ${{ (inputs.mode || github.event.client_payload.mode || github.event.inputs.mode) == 'preview' && 'Preview' || 'Render Full' }}
 on:
   workflow_call:
     inputs:
@@ -222,43 +220,40 @@ jobs:
       TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
 
     steps:
-      - name: Checkout Kode
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
 
-      - name: 1. Ambil Input
+      - name: Fetch Episode Inputs from Branch state
         run: |
           EP=$(printf "%03d" "$((10#$RAW_EP))")
           mkdir -p "workspace/episodes/ep$EP"
           git fetch origin state
           git archive origin/state "episodes/ep$EP" 2>/dev/null | tar -x -C workspace || true
 
-      - name: Setup Python
-        uses: actions/setup-python@v5
+      - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
           cache: "pip"
           cache-dependency-path: "pipeline/requirements.txt"
 
-      - name: Setup Node
-        uses: actions/setup-node@v4
+      - uses: actions/setup-node@v4
         with:
           node-version: "20"
           cache: "npm"
           cache-dependency-path: "pipeline/package-lock.json"
 
-      - name: 2. Siapkan Environment
+      - name: Install Dependencies
         run: |
           sudo apt-get update && sudo apt-get install -y ffmpeg fonts-noto-core
           pip install -r pipeline/requirements.txt
           npm --prefix pipeline ci
           npx --prefix pipeline playwright install chromium --with-deps
 
-      - name: Kirim Notifikasi Mulai
+      - name: Notify Started
         run: |
           EP=$(printf "%03d" "$((10#$RAW_EP))")
           python pipeline/6_telegram_notify.py --status started --episode "$EP" --chat-id "$CID" --mode "$MODE"
 
-      - name: 3. Jalankan Pipeline (1-5)
+      - name: Run Production Pipeline (1 to 5)
         run: |
           set -euo pipefail
           EP=$(printf "%03d" "$((10#$RAW_EP))")
@@ -276,45 +271,34 @@ jobs:
             fi
           }
 
-          run_step "3.1 Naskah & VO" python pipeline/1_generate_script_vo.py --episode "$EP" --topic "$TOPIC" --script-file "$MD_IN" --vo-file "$VO_IN" --outdir "$OUTDIR"
-          run_step "3.2 Subtitle ASR" python pipeline/2_subtitle_engine.py --wav "$OUTDIR/vo.wav" --meta "$OUTDIR/meta.json" --outdir "$OUTDIR"
-          run_step "3.3 Validasi Sync" python pipeline/3_validate_sync.py --outdir "$OUTDIR"
-          run_step "3.4 Render Frame" node pipeline/4_render_frames.js --html "master-base/index.html" --registry "master-base/assets_library.json" --outdir "$OUTDIR" --submode "clean_srt" --mode "$MODE"
-          run_step "3.5 Muxing Video" bash pipeline/5_mux_ffmpeg.sh "$EP" "$OUTDIR" "$MODE"
+          run_step "1_generate_script_vo" python pipeline/1_generate_script_vo.py --episode "$EP" --topic "$TOPIC" --script-file "$MD_IN" --vo-file "$VO_IN" --outdir "$OUTDIR"
+          run_step "2_subtitle_engine" python pipeline/2_subtitle_engine.py --wav "$OUTDIR/vo.wav" --meta "$OUTDIR/meta.json" --outdir "$OUTDIR"
+          run_step "3_validate_sync" python pipeline/3_validate_sync.py --outdir "$OUTDIR"
+          run_step "4_render_frames" node pipeline/4_render_frames.js --html "master-base/index.html" --registry "master-base/assets_library.json" --outdir "$OUTDIR" --submode "clean_srt" --mode "$MODE"
+          run_step "5_mux_ffmpeg" bash pipeline/5_mux_ffmpeg.sh "$EP" "$OUTDIR" "$MODE"
 
-      - name: 4. Simpan Metadata
-        if: always()
+      - name: Save Light Metadata to Branch state
         run: |
           EP=$(printf "%03d" "$((10#$RAW_EP))")
-          OUTDIR="workspace/episodes/ep$EP"
           git fetch origin state
           git worktree add /tmp/state-tree origin/state
           mkdir -p "/tmp/state-tree/episodes/ep$EP"
-          cp "$OUTDIR"/*.{md,srt,json} "/tmp/state-tree/episodes/ep$EP/" 2>/dev/null || true
-          STAGE="failed"
-          if [ "${{ job.status }}" = "success" ]; then
-            STAGE="completed"; [ "$MODE" = "preview" ] && STAGE="preview_ready"
-          else
-            {
-              [ -f "$OUTDIR/validation_error.txt" ] && cat "$OUTDIR/validation_error.txt"
-              echo "--- Ekor Log ---"
-              [ -f "$OUTDIR/pipeline.log" ] && tail -n 25 "$OUTDIR/pipeline.log"
-            } > "/tmp/state-tree/episodes/ep$EP/error_detail.txt"
-          fi
-          printf '{"episode":"%s","stage":"%s","mode":"%s","run_id":"%s"}\n' "$EP" "$STAGE" "$MODE" "$GITHUB_RUN_ID" > "/tmp/state-tree/episodes/ep$EP/status.json"
+          cp workspace/episodes/ep$EP/*.{md,srt,json} "/tmp/state-tree/episodes/ep$EP/" 2>/dev/null || true
+          STAGE="completed"; [ "$MODE" = "preview" ] && STAGE="preview_ready"
+          printf '{"episode":"%s","stage":"%s","mode":"%s"}\n' "$EP" "$STAGE" "$MODE" > "/tmp/state-tree/episodes/ep$EP/status.json"
           cd /tmp/state-tree
           git config user.name "battery1persen-bot"
           git config user.email "bot@users.noreply.github.com"
           git add .
-          git diff --cached --quiet || (git commit -m "chore(state): archive ep$EP ($STAGE)" && git push origin HEAD:state)
+          git diff --cached --quiet || (git commit -m "chore(state): archive ep$EP ($MODE)" && git push origin HEAD:state)
 
-      - name: 5. Kirim Preview
+      - name: Send Preview to Telegram
         if: success() && env.MODE == 'preview'
         run: |
           EP=$(printf "%03d" "$((10#$RAW_EP))")
           python pipeline/6_telegram_notify.py --status preview --episode "$EP" --outdir "workspace/episodes/ep$EP" --chat-id "$CID" --mode "preview"
 
-      - name: 5. Kirim Hasil Final
+      - name: Upload Final MP4 to Release & Telegram
         if: success() && env.MODE != 'preview'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -324,7 +308,7 @@ jobs:
           gh release create "ep-$EP" "$MP4" --title "Episode $EP" --notes "Rendered via GitHub Bot" || gh release upload "ep-$EP" "$MP4" --clobber
           python pipeline/6_telegram_notify.py --status success --episode "$EP" --outdir "workspace/episodes/ep$EP" --chat-id "$CID" --mode "full"
 
-      - name: Laporkan Kegagalan
+      - name: Notify Failed
         if: failure()
         run: |
           EP=$(printf "%03d" "$((10#$RAW_EP))")
@@ -2654,7 +2638,7 @@ def build_preview_summary(outdir: str, ep: str) -> str:
     ws = json.load(open(words_p, encoding="utf-8"))
     words_preview = " ".join(w.get("word", "") for w in ws)[:420]
   return (
-      f"👀 Ep. #{ep} · Preview Siap"
+      f"👀 Preview Ep. #{ep}"
       + (f" — {title}" if title else "")
       + f"\n⏱ Durasi: {dur}s | Subtitle: clean_srt\n"
       + (f"🗣️ Transkrip VO: \"{words_preview}\"\n\n" if words_preview else "\n")
@@ -2679,7 +2663,6 @@ def main() -> None:
     return
 
   ep = str(args.episode).zfill(3)
-  run_id = os.environ.get("GITHUB_RUN_ID", "").strip()
   main_menu = {
       "inline_keyboard": [[
           {"text": "📋 Cek Episode", "callback_data": "cek_episode"},
@@ -2688,11 +2671,11 @@ def main() -> None:
   }
   try:
     if args.status == "started":
-      mode_lbl = "Preview" if args.mode == "preview" else "Render Full"
+      label = "Preview cepat" if args.mode == "preview" else "Render FULL"
       tg_post_json(
           token,
           "sendMessage",
-          {"chat_id": chat_id, "text": f"⏳ Ep. #{ep} · {mode_lbl} — Dimulai..."},
+          {"chat_id": chat_id, "text": f"⏳ {label} Ep. #{ep} dimulai..."},
       )
     elif args.status == "preview":
       prev_mp4 = os.path.join(args.outdir, f"preview_ep{ep}.mp4")
@@ -2728,34 +2711,23 @@ def main() -> None:
             chat_id,
             "video",
             full_mp4,
-            f"✅ Ep. #{ep} · Render Full — Selesai (1080x1920 30fps · clean_srt).",
+            f"✅ Ep. #{ep} FINAL selesai (1080x1920 30fps · clean_srt).",
             main_menu,
         )
     elif args.status == "failed":
-      mode_lbl = "Preview" if args.mode == "preview" else "Render Full"
-      err_detail = "Pipeline berhenti pada tahap 3. Jalankan Pipeline (1-5)."
+      err_detail = "Pipeline berhenti di salah satu tahap (cek log Actions)."
       err_file = os.path.join(args.outdir, "validation_error.txt") if args.outdir else ""
       if err_file and os.path.isfile(err_file):
         txt = open(err_file, encoding="utf-8", errors="replace").read().strip()
         if txt:
-          err_detail = txt[:3200]
-      fail_kb = {
-          "inline_keyboard": [
-              [{"text": "🔍 Detail Log Error", "callback_data": f"errlog:{run_id}:{ep}"}] if run_id else [],
-              [
-                  {"text": "📋 Cek Episode", "callback_data": "cek_episode"},
-                  {"text": "📊 Status Actions", "callback_data": "status"},
-              ],
-          ]
-      }
-      fail_kb["inline_keyboard"] = [r for r in fail_kb["inline_keyboard"] if r]
+          err_detail = txt[:3500]
       tg_post_json(
           token,
           "sendMessage",
           {
               "chat_id": chat_id,
-              "text": f"❌ Ep. #{ep} · {mode_lbl} — Gagal\n{err_detail}",
-              "reply_markup": fail_kb,
+              "text": f"❌ Gagal Ep. #{ep}: {err_detail}",
+              "reply_markup": main_menu,
           },
       )
   except Exception as exc:
@@ -3107,20 +3079,6 @@ const toB64 = (buf) => {
   return btoa(bin);
 };
 
-const fmtWib = (iso) => {
-  if (!iso) return "";
-  const d = new Date(new Date(iso).getTime() + 7 * 3600 * 1000);
-  const hh = String(d.getUTCHours()).padStart(2, "0");
-  const mm = String(d.getUTCMinutes()).padStart(2, "0");
-  return `${hh}:${mm} WIB`;
-};
-
-const fmtDur = (startIso, endIso) => {
-  if (!startIso) return "0d";
-  const sec = Math.max(0, Math.round((new Date(endIso || Date.now()) - new Date(startIso)) / 1000));
-  return sec < 60 ? `${sec}d` : `${Math.floor(sec / 60)}m ${sec % 60}d`;
-};
-
 async function handle(update, env) {
   const cb = update.callback_query;
   const msg = cb ? cb.message : update.message;
@@ -3158,20 +3116,6 @@ async function handle(update, env) {
     return r.status === 204 || r.status === 404 ? null : r.json();
   };
 
-  const getStateText = async (path) => {
-    const res = await gh(`${path}?ref=state`);
-    if (!res?.content) return null;
-    const bin = atob(res.content.replace(/\n/g, ""));
-    const bytes = new Uint8Array(bin.length);
-    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-    return new TextDecoder().decode(bytes);
-  };
-
-  const getStateJson = async (path) => {
-    const txt = await getStateText(path);
-    return txt ? JSON.parse(txt) : null;
-  };
-
   const putStateText = async (path, text, message) => {
     const old = await gh(`${path}?ref=state`);
     const bytes = new TextEncoder().encode(text);
@@ -3181,6 +3125,12 @@ async function handle(update, env) {
   const putStateBin = async (path, arrayBuf, message) => {
     const old = await gh(`${path}?ref=state`);
     await gh(path, "PUT", { message, content: toB64(arrayBuf), branch: "state", sha: old?.sha });
+  };
+
+  const getStateJson = async (path) => {
+    const res = await gh(`${path}?ref=state`);
+    if (!res?.content) return null;
+    return JSON.parse(atob(res.content.replace(/\n/g, "")));
   };
 
   const getEpisodeNums = async () => {
@@ -3196,14 +3146,6 @@ async function handle(update, env) {
       latestEp: String(latest).padStart(3, "0"),
       nextEp: String(latest + 1).padStart(3, "0"),
     };
-  };
-
-  const getRunStepInfo = async (runId) => {
-    const jd = await gh(`/actions/runs/${runId}/jobs`);
-    const steps = jd?.jobs?.[0]?.steps || [];
-    const active = steps.find((s) => s.status === "in_progress");
-    const failed = steps.find((s) => s.conclusion === "failure");
-    return { activeStep: active?.name || "", failedStep: failed?.name || "" };
   };
 
   const triggerRender = async (ep, mode, topic = "") => {
@@ -3236,90 +3178,23 @@ async function handle(update, env) {
     const docScript = !cb && msg.document && /\.md$|\.txt$/i.test(msg.document.file_name || "") ? msg.document : null;
 
     if (rawText === "status" || /^\/status\b/i.test(rawText)) {
-      const d = await gh("/actions/runs?per_page=25");
-      const runs = d?.workflow_runs || [];
-      const prodRuns = runs.filter((r) => (r.path || "").endsWith("/produce-episode.yml")).slice(0, 4);
-
-      const prodLines = [];
-      let latestFailed = null;
-
-      for (const r of prodRuns) {
-        const title = (r.display_title || r.name || "").replace(/^🎬\s*/, "") || `Run #${r.run_number}`;
-        const tStart = r.run_started_at || r.created_at;
-        const wib = fmtWib(tStart);
-        if (r.status === "in_progress") {
-          const { activeStep } = await getRunStepInfo(r.id);
-          prodLines.push(`• ⏳ ${title} — Berjalan${activeStep ? ` (${activeStep})` : ""} · ${fmtDur(tStart)} (${wib})`);
-        } else if (r.status === "queued") {
-          prodLines.push(`• ⏳ ${title} — Antre · ${fmtDur(tStart)} (${wib})`);
-        } else if (r.conclusion === "success") {
-          prodLines.push(`• ✅ ${title} — Selesai · ${fmtDur(tStart, r.updated_at)} (${wib})`);
-        } else if (r.conclusion === "failure") {
-          const { failedStep } = await getRunStepInfo(r.id);
-          prodLines.push(`• ❌ ${title} — Gagal${failedStep ? ` (${failedStep})` : ""} · ${fmtDur(tStart, r.updated_at)} (${wib})`);
-          if (!latestFailed) latestFailed = r;
-        } else {
-          prodLines.push(`• 🛑 ${title} — Dibatalkan · ${fmtDur(tStart, r.updated_at)} (${wib})`);
-        }
-      }
-
-      const sysBadge = (suffix, label) => {
-        const sr = runs.find((r) => (r.path || "").endsWith(suffix));
-        if (!sr) return `${label} -`;
-        const ic = sr.conclusion === "success" ? "✅" : sr.conclusion === "failure" ? "❌" : "⏳";
-        return `${label} #${sr.run_number} ${ic}`;
-      };
-      const sysLine = `⚙️ Sistem: ${sysBadge("/deploy-worker.yml", "Bot")} · ${sysBadge("/golden-test.yml", "Guard")} · ${sysBadge("/bundle-repo.yml", "Bundle")}`;
-
-      const kbRows = [];
-      if (latestFailed) {
-        const epMatch = (latestFailed.display_title || latestFailed.name || "").match(/#(\d+)/)?.[1] || "000";
-        kbRows.push([{ text: "🔍 Detail Log Error", callback_data: `errlog:${latestFailed.id}:${epMatch}` }]);
-      }
-      kbRows.push([
-        { text: "📋 Cek Episode", callback_data: "cek_episode" },
-        { text: "📊 Status Actions", callback_data: "status" },
-      ]);
-
-      return say(
-        `🎬 Status Produksi Video\n${prodLines.join("\n") || "• Belum ada riwayat produksi."}\n\n${sysLine}`,
-        { inline_keyboard: kbRows }
+      const d = await gh("/actions/runs?per_page=5");
+      const lines = (d?.workflow_runs || []).map(
+        (r) => `${r.conclusion === "success" ? "✅" : r.conclusion === "failure" ? "❌" : "⏳"} ${r.name} #${r.run_number}: ${r.conclusion || r.status}`
       );
-    }
-
-    const cbErrLog = rawText.match(/^errlog:(\d+):(\d+)$/);
-    if (cbErrLog) {
-      const runId = cbErrLog[1];
-      const ep = cbErrLog[2].padStart(3, "0");
-      const runInfo = await gh(`/actions/runs/${runId}`);
-      const { failedStep } = await getRunStepInfo(runId);
-      const errTxt = ep !== "000" ? await getStateText(`/contents/episodes/ep${ep}/error_detail.txt`) : null;
-      const snippet = (errTxt || "Tidak ada catatan error lokal. Buka tautan log GitHub di bawah.").trim().slice(0, 2800);
-      const runUrl = runInfo?.html_url || `https://github.com/${env.GITHUB_REPO}/actions/runs/${runId}`;
-      return say(
-        `🔍 Detail Error Ep. #${ep}\n• Tahap Gagal: ${failedStep || "Tidak diketahui"}\n• Penyebab:\n${snippet}\n\n🔗 Log Lengkap GitHub:\n${runUrl}`
-      );
+      return say(lines.join("\n") || "Belum ada run.");
     }
 
     if (rawText === "cek_episode" || /^\/(episode|cek)\b/i.test(rawText)) {
       const { nums, latestEp, nextEp } = await getEpisodeNums();
       const recent = nums.slice(-5).reverse();
-      const stageLabel = {
-        completed: "Selesai (Full)",
-        preview_ready: "Preview Siap",
-        rendering_preview: "Sedang Render Preview",
-        rendering_full: "Sedang Render Full",
-        waiting_vo: "Menunggu File vo.wav",
-        failed: "Gagal",
-        cancelled: "Dibatalkan",
-      };
       const rows = [];
       for (const n of recent) {
         const ep = String(n).padStart(3, "0");
         const st = await getStateJson(`/contents/episodes/ep${ep}/status.json`);
-        const stage = st?.stage || "completed";
-        const icon = stage === "completed" ? "✅" : stage === "preview_ready" ? "👀" : stage === "failed" ? "❌" : stage === "cancelled" ? "🛑" : "⏳";
-        rows.push(`${icon} Ep. #${ep} — ${stageLabel[stage] || stage}`);
+        const stage = st?.stage || "archived";
+        const icon = stage === "completed" ? "✅" : stage === "preview_ready" ? "👀" : stage === "cancelled" ? "🛑" : "⏳";
+        rows.push(`${icon} Ep. #${ep} — ${stage}`);
       }
       const kb = {
         inline_keyboard: [
@@ -3340,14 +3215,14 @@ async function handle(update, env) {
     if (cbApprove) {
       const ep = cbApprove[1].padStart(3, "0");
       await triggerRender(ep, "full");
-      return say(`🚀 Ep. #${ep} · Render Full — Dimulai (1080x1920 30fps + BGM/SFX)...`);
+      return say(`🚀 Ep. #${ep} disetujui! Memulai render FULL (1080x1920 30fps + BGM/SFX)...`);
     }
 
     const cbRepreview = rawText.match(/^repreview:(\d+)$/);
     if (cbRepreview) {
       const ep = cbRepreview[1].padStart(3, "0");
       await triggerRender(ep, "preview");
-      return say(`🔄 Ep. #${ep} · Preview — Dimulai ulang...`);
+      return say(`🔄 Menjalankan ulang preview cepat Ep. #${ep}...`);
     }
 
     const cbRevise = rawText.match(/^revise:(\d+)$/);
@@ -3374,17 +3249,21 @@ async function handle(update, env) {
       const stage = `revising_${kind}`;
       await putStateText(`/contents/episodes/ep${ep}/status.json`, JSON.stringify({ episode: ep, stage }), `state(ep${ep}): ${stage}`);
       await putStateText("/contents/episodes/_active.json", JSON.stringify({ ep, stage }), `state: active ${stage}`);
-      if (kind === "audio") return say(`🎙️ Kirim file vo.wav baru untuk Ep. #${ep} sekarang (naskah lama tetap dipakai).`);
-      if (kind === "visual") return say(`🎨 Kirim skrip dengan tag [POSE] [SHOT] [BG] [PROP] yang sudah diperbaiki untuk Ep. #${ep} (audio VO lama tetap dipakai).`);
+      if (kind === "audio") {
+        return say(`🎙️ Kirim file vo.wav baru untuk Ep. #${ep} sekarang (naskah lama tetap dipakai).`);
+      }
+      if (kind === "visual") {
+        return say(`🎨 Kirim skrip dengan tag [POSE] [SHOT] [BG] [PROP] yang sudah diperbaiki untuk Ep. #${ep} (audio VO lama tetap dipakai).`);
+      }
       return say(`📝 Kirim teks narasi/skrip revisi untuk Ep. #${ep} sekarang (audio VO lama tetap dipakai).`);
     }
 
     const cbReject = rawText.match(/^reject:(\d+)$/);
     if (cbReject) {
       const ep = cbReject[1].padStart(3, "0");
-      const runsData = await gh("/actions/runs?per_page=10");
+      const runsData = await gh("/actions/runs?per_page=5");
       for (const r of runsData?.workflow_runs || []) {
-        if ((r.path || "").endsWith("/produce-episode.yml") && (r.status === "in_progress" || r.status === "queued")) {
+        if (r.name === "Produce battery1persen Episode" && (r.status === "in_progress" || r.status === "queued")) {
           await gh(`/actions/runs/${r.id}/cancel`, "POST");
         }
       }
@@ -3406,14 +3285,14 @@ async function handle(update, env) {
       if (audio) {
         await putStateBin(`/contents/episodes/ep${ep}/input_vo.bin`, await download(audio.file_id), `state(ep${ep}): narasi vo`);
         await triggerRender(ep, "preview");
-        return say(`🎬 Naskah & VO Ep. #${ep} diterima! Menjalankan Preview...`);
+        return say(`🎬 Naskah & VO Ep. #${ep} diterima! Menjalankan preview render rendah...`);
       }
       if (scriptBody) {
         await putStateText(`/contents/episodes/ep${ep}/status.json`, JSON.stringify({ episode: ep, stage: "waiting_vo" }), `state(ep${ep}): waiting_vo`);
         await putStateText("/contents/episodes/_active.json", JSON.stringify({ ep, stage: "waiting_vo" }), `state: active waiting_vo`);
-        return say(`📝 Naskah Ep. #${ep} tersimpan! Sekarang kirim lampiran vo.wav untuk memulai Preview.`);
+        return say(`📝 Naskah Ep. #${ep} tersimpan! Sekarang kirim lampiran vo.wav untuk memulai preview render rendah.`);
       }
-      return say(`Format:\n/narasi\n<isi skrip lengkap>\n+ lampiran vo.wav (bisa 1 pesan sekaligus atau kirim skrip dulu lalu vo.wav).`);
+      return say(`Format:\n/narasi\n<isi skrip lengkap>\n+ lampiran vo.wav (bisa dalam 1 pesan atau kirim skrip dulu lalu vo.wav).`);
     }
 
     const active = await getStateJson("/contents/episodes/_active.json");
@@ -3421,7 +3300,7 @@ async function handle(update, env) {
       const ep = active.ep;
       await putStateBin(`/contents/episodes/ep${ep}/input_vo.bin`, await download(audio.file_id), `state(ep${ep}): vo attached`);
       await triggerRender(ep, "preview");
-      return say(`🎙️ Audio VO Ep. #${ep} diterima! Menjalankan Preview...`);
+      return say(`🎙️ Audio VO untuk Ep. #${ep} diterima! Menjalankan preview render rendah...`);
     }
 
     if (active?.ep && !audio && ["revising_script", "revising_visual"].includes(active.stage) && !rawText.startsWith("/")) {
@@ -3430,7 +3309,7 @@ async function handle(update, env) {
       if (scriptBody) {
         await putStateText(`/contents/episodes/ep${ep}/input_script.md`, scriptBody + "\n", `state(ep${ep}): ${active.stage}`);
         await triggerRender(ep, "preview");
-        return say(`✏️ Revisi Ep. #${ep} disimpan! Menjalankan ulang Preview...`);
+        return say(`✏️ Revisi Ep. #${ep} disimpan! Menjalankan ulang preview render rendah...`);
       }
     }
 
@@ -3442,18 +3321,18 @@ async function handle(update, env) {
         if (!audio) return say(`Lampirkan audio dengan caption /vo ${ep}`);
         await putStateBin(`/contents/episodes/ep${ep}/input_vo.bin`, await download(audio.file_id), `state(ep${ep}): vo via telegram`);
         await triggerRender(ep, "preview");
-        return say(`🎙️ Audio Ep. #${ep} tersimpan, Preview dimulai.`);
+        return say(`🎙️ Audio Ep. #${ep} tersimpan, preview cepat dimulai.`);
       }
       if (cmd === "naskah") {
         const script = docScript ? new TextDecoder().decode(await download(docScript.file_id)).trim() : (m[4] || "").trim();
         if (!script) return say(`Isi naskah di baris berikutnya atau lampirkan file .md.`);
         await putStateText(`/contents/episodes/ep${ep}/input_script.md`, script + "\n", `state(ep${ep}): script via telegram`);
         await triggerRender(ep, "preview");
-        return say(`📝 Naskah Ep. #${ep} tersimpan, Preview dimulai.`);
+        return say(`📝 Naskah Ep. #${ep} tersimpan, preview cepat dimulai.`);
       }
       const topic = (m[3] || "").trim();
       await triggerRender(ep, "full", topic);
-      return say(`🚀 Ep. #${ep} · Render Full — Dimulai.`);
+      return say(`🚀 Render FULL Ep. #${ep} dimulai.`);
     }
 
     const { nextEp } = await getEpisodeNums();
