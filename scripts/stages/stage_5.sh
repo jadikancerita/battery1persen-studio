@@ -56,8 +56,9 @@ vector_renderer = '''    const customShapes = registry?.props?.[propName];
       customShapes.forEach((sh, idx) => {
         const ref = anchors?.[sh.anchor || "body"] || body;
         const bobY = sh.floatAmp ? Math.sin(t * (sh.floatFreq || 2.2) + idx) * sh.floatAmp : 0;
-        const ox = ref.x + Number(sh.dx || 0);
-        const oy = ref.y + Number(sh.dy || 0) + bobY;
+        const cw = Math.min(Number(sh.w || 40), 420), ch = Math.min(Number(sh.h || 30), 456);
+        const ox = Math.max(24, Math.min(446 - cw, ref.x + Number(sh.dx || 0)));
+        const oy = Math.max(282, Math.min(740 - ch, ref.y + Number(sh.dy || 0) + bobY));
         ctx.save();
         if (sh.fill) ctx.fillStyle = sh.fill;
         if (sh.stroke) {
