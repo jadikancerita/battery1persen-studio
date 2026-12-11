@@ -104,15 +104,20 @@ if "const customShapes = registry?.props?.[propName];" not in src:
 print("[OK] stage.js: renderer properti vektor kustom (custom_assets.json) aktif.")
 PY_5B
 
-# 5C. Gabungkan custom_assets.json di pipeline/4_render_frames.js
+# 5C. Verifikasi dukungan --custom-registry & merge custom_assets.json di pipeline/4_render_frames.js
 node - << 'JS_5C'
 const fs = require("fs");
 const p = "pipeline/4_render_frames.js";
 let src = fs.readFileSync(p, "utf8");
 
+if (src.includes("loadMergedRegistry")) {
+  console.log("[OK] 4_render_frames.js: loadMergedRegistry & --custom-registry sudah aktif.");
+  process.exit(0);
+}
+
 const targetLine = 'const assetsRegistry = fs.existsSync(registryPath) ? JSON.parse(fs.readFileSync(registryPath, "utf8")) : null;';
 if (!src.includes(targetLine)) {
-  console.error("[ERR] Baris assetsRegistry tidak ditemukan di pipeline/4_render_frames.js");
+  console.error("[ERR] Pola registry tidak ditemukan di pipeline/4_render_frames.js");
   process.exit(1);
 }
 
@@ -137,10 +142,8 @@ const replacement = `let assetsRegistry = fs.existsSync(registryPath) ? JSON.par
     }
   }`;
 
-if (!src.includes("Merged custom_assets.json:")) {
-  src = src.replace(targetLine, replacement);
-  fs.writeFileSync(p, src, "utf8");
-}
+src = src.replace(targetLine, replacement);
+fs.writeFileSync(p, src, "utf8");
 console.log("[OK] 4_render_frames.js: dukungan --custom-registry & merge custom_assets.json aktif.");
 JS_5C
 
