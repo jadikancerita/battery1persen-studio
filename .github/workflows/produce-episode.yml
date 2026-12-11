@@ -43,6 +43,7 @@ jobs:
           mkdir -p "workspace/episodes/ep$EP"
           git fetch origin state
           git archive origin/state "episodes/ep$EP" 2>/dev/null | tar -x -C workspace || true
+          git show origin/state:custom_assets.json > workspace/custom_assets.json 2>/dev/null || true
 
       - uses: actions/setup-python@v5
         with:
@@ -86,10 +87,10 @@ jobs:
             fi
           }
 
-          run_step "1_generate_script_vo" python pipeline/1_generate_script_vo.py --episode "$EP" --topic "$TOPIC" --script-file "$MD_IN" --vo-file "$VO_IN" --outdir "$OUTDIR"
+          run_step "1_generate_script_vo" python pipeline/1_generate_script_vo.py --episode "$EP" --topic "$TOPIC" --script-file "$MD_IN" --vo-file "$VO_IN" --custom-registry "workspace/custom_assets.json" --outdir "$OUTDIR"
           run_step "2_subtitle_engine" python pipeline/2_subtitle_engine.py --wav "$OUTDIR/vo.wav" --meta "$OUTDIR/meta.json" --outdir "$OUTDIR"
           run_step "3_validate_sync" python pipeline/3_validate_sync.py --outdir "$OUTDIR"
-          run_step "4_render_frames" node pipeline/4_render_frames.js --html "master-base/index.html" --registry "master-base/assets_library.json" --outdir "$OUTDIR" --submode "word_pill" --mode "$MODE"
+          run_step "4_render_frames" node pipeline/4_render_frames.js --html "master-base/index.html" --registry "master-base/assets_library.json" --custom-registry "workspace/custom_assets.json" --outdir "$OUTDIR" --submode "word_pill" --mode "$MODE"
           run_step "5_mux_ffmpeg" bash pipeline/5_mux_ffmpeg.sh "$EP" "$OUTDIR" "$MODE"
 
       - name: Save Light Metadata to Branch state
@@ -99,6 +100,7 @@ jobs:
           git worktree add /tmp/state-tree origin/state
           mkdir -p "/tmp/state-tree/episodes/ep$EP"
           cp workspace/episodes/ep$EP/*.{md,srt,json} "/tmp/state-tree/episodes/ep$EP/" 2>/dev/null || true
+          [ -f workspace/custom_assets.json ] && cp workspace/custom_assets.json /tmp/state-tree/custom_assets.json || true
           STAGE="completed"; [ "$MODE" = "preview" ] && STAGE="preview_ready"
           printf '{"episode":"%s","stage":"%s","mode":"%s"}\n' "$EP" "$STAGE" "$MODE" > "/tmp/state-tree/episodes/ep$EP/status.json"
           cd /tmp/state-tree

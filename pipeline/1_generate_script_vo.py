@@ -55,6 +55,89 @@ VALID_BGS = {
     "sage_morning",
 }
 
+import pathlib as _pathlib
+
+def _resolve_custom_assets_path(custom_arg: str = "", outdir: str = "") -> _pathlib.Path:
+    if custom_arg:
+        return _pathlib.Path(custom_arg)
+    if outdir:
+        cand = _pathlib.Path(outdir).resolve().parents[1] / "custom_assets.json"
+        if cand.parent.exists():
+            return cand
+    return _pathlib.Path("workspace/custom_assets.json")
+
+
+def load_reusable_custom_assets(custom_arg: str = "", outdir: str = "") -> dict:
+    cpath = _resolve_custom_assets_path(custom_arg, outdir)
+    if not cpath.is_file():
+        return {"poses": {}, "exprs": {}, "shots": {}, "bgPalettes": {}, "props": {}}
+    try:
+        data = json.loads(cpath.read_text(encoding="utf-8"))
+    except Exception:
+        return {"poses": {}, "exprs": {}, "shots": {}, "bgPalettes": {}, "props": {}}
+    for key, target in (("poses", "VALID_POSES"), ("exprs", "VALID_EXPRS"), ("shots", "VALID_SHOTS"), ("props", "VALID_PROPS"), ("bgPalettes", "VALID_BGS")):
+        seq = globals().get(target)
+        items = data.get(key) or {}
+        if isinstance(items, dict) and seq is not None:
+            for name in items:
+                if name not in seq:
+                    if isinstance(seq, set):
+                        seq.add(name)
+                    elif isinstance(seq, list):
+                        seq.append(name)
+                    elif isinstance(seq, tuple):
+                        globals()[target] = seq + (name,)
+                        seq = globals()[target]
+    return data
+
+
+def sync_extensible_tags_to_custom_assets(script_text: str, custom_arg: str = "", outdir: str = "", raw_llm_text: str = "") -> None:
+    cpath = _resolve_custom_assets_path(custom_arg, outdir)
+    data = load_reusable_custom_assets(custom_arg, outdir)
+    changed = False
+
+    m_block = re.search(r"CUSTOM_ASSETS_JSON:\s*(\{[\s\S]+?\})\s*(?:\n\n|$)", raw_llm_text or "")
+    if m_block:
+        try:
+            ext = json.loads(m_block.group(1))
+            for sec in ("poses", "exprs", "shots", "bgPalettes", "props"):
+                if isinstance(ext.get(sec), dict):
+                    data.setdefault(sec, {})
+                    for k, v in ext[sec].items():
+                        if k not in data[sec]:
+                            data[sec][k] = v
+                            changed = True
+        except Exception:
+            pass
+
+    base_reg = {}
+    base_path = _pathlib.Path("master-base/assets_library.json")
+    if base_path.is_file():
+        base_reg = json.loads(base_path.read_text(encoding="utf-8"))
+
+    tag_specs = [
+        ("poses", r"\[POSE:\s*([a-z0-9_]+)\]", {"yOffset": 4, "tilt": 0.02, "slouchH": 10, "sitBlend": 0, "sprawlBlend": 0, "flyHeight": 0, "wingAngle": 0.2, "wingDroop": 0.15, "lidDrop": 0.72, "pupilR": 4.5, "eyeLookX": 0, "eyeLookY": 2.2, "earDroop": 0.25, "smile": 0.35, "browMode": "sleepy", "armPose": "droop", "legPose": "stand", "tailPose": "lazy", "nodAmp": 1.0}),
+        ("exprs", r"\[(?:EXPR|EMOTION):\s*([a-z0-9_]+)\]", {"lidDrop": 0.65, "pupilR": 4.5, "eyeLookX": 0.0, "eyeLookY": 1.8, "earDroop": 0.25, "smile": 0.30, "browMode": "sleepy"}),
+        ("shots", r"\[SHOT:\s*([a-z0-9_]+)\]", {"zoom": 1.06, "anchor": "body", "panX": 0, "panY": 0, "tiltAmp": 0.006, "dolly": 0.02}),
+        ("bgPalettes", r"\[BG:\s*([a-z0-9_]+)\]", [240, 224, 178]),
+        ("props", r"\[PROP:\s*([a-z0-9_]+)\]", [{"type": "rect", "anchor": "body", "dx": 95, "dy": -40, "w": 46, "h": 34, "r": 8, "fill": "rgba(255,253,246,0.92)", "stroke": "#1d1b19"}]),
+    ]
+    for sec, pat, default_def in tag_specs:
+        base_keys = set((base_reg.get(sec) or {}).keys())
+        data.setdefault(sec, {})
+        for found in re.findall(pat, script_text or "", flags=re.I):
+            key = found.lower()
+            if key not in base_keys and key not in data[sec]:
+                data[sec][key] = default_def
+                changed = True
+
+    if changed:
+        cpath.parent.mkdir(parents=True, exist_ok=True)
+        cpath.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+        print(f"[INFO] custom_assets.json diperbarui (reusable & extensible): {cpath}")
+    load_reusable_custom_assets(custom_arg, outdir)
+
+
 VALID_EXPRS = {"neutral", "shocked", "deadpan", "smug", "sad", "panic", "sleepy_heavy", "confident", "embarrassed"}
 VALID_PROPS = {
     "none",
@@ -423,9 +506,15 @@ def main() -> None:
     ap.add_argument("--topic", default="hujan deras lupa angkat jemuran")
     ap.add_argument("--script-file", default="")
     ap.add_argument("--vo-file", default="")
+    ap.add_argument("--custom-registry", default="", help="Path ke custom_assets.json reusable")
     ap.add_argument("--outdir", required=True)
     ap.add_argument("--fps", type=int, default=30)
     args = ap.parse_args()
+    load_reusable_custom_assets(getattr(args, "custom_registry", ""), args.outdir)
+    if not getattr(args, "script_file", ""):
+        _repo_script = _pathlib.Path(f"episodes/ep{str(args.episode).zfill(3)}/script.md")
+        if _repo_script.is_file():
+            args.script_file = str(_repo_script)
 
     os.makedirs(args.outdir, exist_ok=True)
     script_out = os.path.join(args.outdir, "script.md")
@@ -438,6 +527,7 @@ def main() -> None:
         fallback_in = os.path.join(args.outdir, "input_script.md")
         if args.script_file and os.path.isfile(args.script_file):
             raw_script = open(args.script_file, encoding="utf-8").read().strip()
+            sync_extensible_tags_to_custom_assets(raw_script, getattr(args, "custom_registry", ""), args.outdir)
             script_text = normalize_external_script(raw_script)
             errs = validate_script_contract(script_text)
             if errs:

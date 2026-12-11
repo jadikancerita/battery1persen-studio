@@ -25,7 +25,26 @@ function parseArgs() {
   const srtText = fs.readFileSync(path.join(outDir, "subtitles.srt"), "utf8");
   const wordsJson = JSON.parse(fs.readFileSync(path.join(outDir, "words.json"), "utf8"));
   const audioEnvelope = JSON.parse(fs.readFileSync(path.join(outDir, "audio_envelope.json"), "utf8"));
-  const assetsRegistry = fs.existsSync(registryPath) ? JSON.parse(fs.readFileSync(registryPath, "utf8")) : null;
+  let assetsRegistry = fs.existsSync(registryPath) ? JSON.parse(fs.readFileSync(registryPath, "utf8")) : null;
+  {
+    const customArg = args["custom-registry"] || "";
+    const candidates = [
+      customArg ? path.resolve(customArg) : "",
+      path.resolve(outDir, "../../custom_assets.json"),
+      path.resolve("workspace/custom_assets.json")
+    ].filter(Boolean);
+    const foundCustom = candidates.find(fp => fs.existsSync(fp));
+    if (foundCustom) {
+      const customReg = JSON.parse(fs.readFileSync(foundCustom, "utf8"));
+      assetsRegistry = assetsRegistry || {};
+      for (const sec of ["poses", "exprs", "shots", "bgPalettes", "props"]) {
+        if (customReg[sec] && typeof customReg[sec] === "object") {
+          assetsRegistry[sec] = { ...(assetsRegistry[sec] || {}), ...customReg[sec] };
+        }
+      }
+      console.log("[INFO] Merged custom_assets.json:", foundCustom);
+    }
+  }
 
   const fps = meta.fps || 30;
   const frameStep = isPreview ? 2 : 1;
