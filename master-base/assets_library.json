@@ -238,6 +238,45 @@
       "eyeLookY": 0.5,
       "earDroop": 0.0,
       "smile": 0.4
+    },
+    "babu_pasrah": {
+      "yOffset": 13,
+      "tilt": 0.08,
+      "slouchH": 22,
+      "sitBlend": 0,
+      "sprawlBlend": 0,
+      "lidDrop": 0.8,
+      "pupilR": 4.4,
+      "eyeLookX": 0,
+      "eyeLookY": 3.0,
+      "earDroop": 0.48,
+      "smile": 0.25
+    },
+    "duduk_makan": {
+      "yOffset": 42,
+      "tilt": -0.02,
+      "slouchH": 10,
+      "sitBlend": 1,
+      "sprawlBlend": 0,
+      "lidDrop": 0.66,
+      "pupilR": 4.6,
+      "eyeLookX": 1.5,
+      "eyeLookY": 1.0,
+      "earDroop": 0.12,
+      "smile": 0.8
+    },
+    "duduk_warung": {
+      "yOffset": 42,
+      "tilt": -0.02,
+      "slouchH": 10,
+      "sitBlend": 1,
+      "sprawlBlend": 0,
+      "lidDrop": 0.66,
+      "pupilR": 4.6,
+      "eyeLookX": 1.5,
+      "eyeLookY": 1.0,
+      "earDroop": 0.12,
+      "smile": 0.8
     }
   },
   "shots": {
@@ -319,6 +358,38 @@
       "panX": 5,
       "panY": -35,
       "tiltAmp": 0.03,
+      "dolly": 0.08
+    },
+    "medium": {
+      "zoom": 1.04,
+      "anchor": "body",
+      "panX": 0,
+      "panY": 0,
+      "tiltAmp": 0.0,
+      "dolly": 0.0
+    },
+    "closeup_face": {
+      "zoom": 1.32,
+      "anchor": "head",
+      "panX": 0,
+      "panY": 16,
+      "tiltAmp": 0.01,
+      "dolly": 0.02
+    },
+    "low_floor": {
+      "zoom": 1.2,
+      "anchor": "floor",
+      "panX": 0,
+      "panY": -52,
+      "tiltAmp": 0.015,
+      "dolly": 0.0
+    },
+    "dolly_tilt": {
+      "zoom": 1.12,
+      "anchor": "head",
+      "panX": -6,
+      "panY": 6,
+      "tiltAmp": 0.036,
       "dolly": 0.08
     }
   },

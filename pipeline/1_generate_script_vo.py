@@ -15,6 +15,7 @@ VALID_POSES = {
     "bungkuk_lelah",
     "ngesot_malas",
     "tepar_kasur",
+    "meleleh_lantai",
     "kluntrak_kluntruk",
     "ngambang_pasrah",
     "babu_pasrah",
@@ -48,7 +49,7 @@ VALID_BGS = {
     "sage_morning",
 }
 
-VALID_EXPRS = {"neutral", "shocked", "deadpan", "smug", "sad", "panic", "sleepy_heavy"}
+VALID_EXPRS = {"neutral", "shocked", "deadpan", "smug", "sad", "panic", "sleepy_heavy", "confident", "embarrassed"}
 VALID_PROPS = {
     "none",
     "hp_scroll",
@@ -65,7 +66,6 @@ VALID_PROPS = {
 }
 
 POSE_ALIASES = {
-    "meleleh_lantai": "tepar_kasur",
     "berdiri": "duduk_santai",
     "berdiri_ayun": "kluntrak_kluntruk",
     "terbang": "ngambang_pasrah",
@@ -176,6 +176,10 @@ def normalize_external_script(raw_text: str) -> str:
                 cur_pose = p_val if p_val in VALID_POSES else "bungkuk_lelah"
             if "EXPR" in tags:
                 cur_expr = tags["EXPR"] if tags["EXPR"] in VALID_EXPRS else ""
+            elif "EMOTION" in tags:
+                emo_map = {"malu": "embarrassed", "percaya_diri": "confident", "kaget": "shocked", "sedih": "sad", "panik": "panic", "datar": "deadpan"}
+                mapped_emo = emo_map.get(tags["EMOTION"], tags["EMOTION"])
+                cur_expr = mapped_emo if mapped_emo in VALID_EXPRS else ""
             if "SHOT" in tags:
                 s_val = SHOT_ALIASES.get(tags["SHOT"], tags["SHOT"])
                 cur_shot = s_val if s_val in VALID_SHOTS else "medium"
