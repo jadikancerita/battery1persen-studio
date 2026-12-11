@@ -1,8 +1,8 @@
 # REPO_BUNDLE — battery1persen-studio
 
-- **Versi Bundle:** `v15-6da6f7f`
-- **Diperbarui:** `2026-12-12 05:03:18 WIB`
-- **Perubahan:** feat(stage): add parking lot bg, helmet, second silhouette, and floating comments (Tahap 4)
+- **Versi Bundle:** `v16-3bb8587`
+- **Diperbarui:** `2026-12-12 05:11:41 WIB`
+- **Perubahan:** feat(ep020): add finalized 4-segment script and VO metadata (Tahap 5)
 - **Raw URL:** https://raw.githubusercontent.com/jadikancerita/battery1persen-studio/state/REPO_BUNDLE.md
 
 ---
@@ -1950,6 +1950,52 @@ MB.drawSubtitle = (ctx, activeCue, words, tAudio, subtitleMode) => {
         MB.strokeCleanPoly(ctx, MB.getCleanRoundedPts(hm.x, hm.y, hm.w, hm.h, 22, 440 + boil, 0.85), { width: 3.8, fill: "#fffdf6", overshoot: 2.2 });
         MB.strokeCleanPoly(ctx, MB.getCleanRoundedPts(hm.x + 10, hm.y + 18, hm.w - 20, 18, 7, 442, 0.6), { width: 2.4, fill: "rgba(214,234,248,0.75)", overshoot: 1.5 });
       }
+      return;
+    }
+    const customShapes = registry?.props?.[propName];
+    if (Array.isArray(customShapes) && customShapes.length > 0) {
+      ctx.save();
+      customShapes.forEach((sh, idx) => {
+        const ref = anchors?.[sh.anchor || "body"] || body;
+        const bobY = sh.floatAmp ? Math.sin(t * (sh.floatFreq || 2.2) + idx) * sh.floatAmp : 0;
+        const cw = Math.min(Number(sh.w || 40), 420), ch = Math.min(Number(sh.h || 30), 456);
+        const ox = Math.max(24, Math.min(446 - cw, ref.x + Number(sh.dx || 0)));
+        const oy = Math.max(282, Math.min(740 - ch, ref.y + Number(sh.dy || 0) + bobY));
+        ctx.save();
+        if (sh.fill) ctx.fillStyle = sh.fill;
+        if (sh.stroke) {
+          ctx.strokeStyle = sh.stroke;
+          ctx.lineWidth = Number(sh.lineWidth || 2.8);
+        }
+        const kind = sh.type || "rect";
+        if (kind === "rect") {
+          ctx.beginPath();
+          ctx.roundRect(ox, oy, Number(sh.w || 40), Number(sh.h || 30), Number(sh.r || 8));
+          if (sh.fill) ctx.fill();
+          if (sh.stroke) ctx.stroke();
+        } else if (kind === "circle") {
+          ctx.beginPath();
+          ctx.arc(ox, oy, Number(sh.r || 16), 0, Math.PI * 2);
+          if (sh.fill) ctx.fill();
+          if (sh.stroke) ctx.stroke();
+        } else if (kind === "line") {
+          MB.drawCleanInkLine(ctx, ox, oy, ref.x + Number(sh.dx2 ?? (Number(sh.dx || 0) + 30)), ref.y + Number(sh.dy2 ?? sh.dy ?? 0) + bobY, {
+            width: Number(sh.lineWidth || 3.0),
+            color: sh.stroke || "#1d1b19",
+            amp: 0.75,
+            overshoot: 2.0,
+            seed: 200 + idx
+          });
+        } else if (kind === "text" && sh.text) {
+          ctx.font = sh.font || 'bold 16px "Patrick Hand", cursive';
+          ctx.fillStyle = sh.fill || "#1d1b19";
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.fillText(String(sh.text), ox, oy);
+        }
+        ctx.restore();
+      });
+      ctx.restore();
       return;
     }
     return origDrawProps(ctx, registry, propName, anchors);
@@ -5265,8 +5311,9 @@ vector_renderer = '''    const customShapes = registry?.props?.[propName];
       customShapes.forEach((sh, idx) => {
         const ref = anchors?.[sh.anchor || "body"] || body;
         const bobY = sh.floatAmp ? Math.sin(t * (sh.floatFreq || 2.2) + idx) * sh.floatAmp : 0;
-        const ox = ref.x + Number(sh.dx || 0);
-        const oy = ref.y + Number(sh.dy || 0) + bobY;
+        const cw = Math.min(Number(sh.w || 40), 420), ch = Math.min(Number(sh.h || 30), 456);
+        const ox = Math.max(24, Math.min(446 - cw, ref.x + Number(sh.dx || 0)));
+        const oy = Math.max(282, Math.min(740 - ch, ref.y + Number(sh.dy || 0) + bobY));
         ctx.save();
         if (sh.fill) ctx.fillStyle = sh.fill;
         if (sh.stroke) {
@@ -5312,19 +5359,20 @@ if "const customShapes = registry?.props?.[propName];" not in src:
 print("[OK] stage.js: renderer properti vektor kustom (custom_assets.json) aktif.")
 PY_5B
 
-# 5C. Gabungkan custom_assets.json di pipeline/4_render_frames.js
+# 5C. Gabungkan custom_assets.json di pipeline/4_render_frames.js (idempoten)
 node - << 'JS_5C'
 const fs = require("fs");
 const p = "pipeline/4_render_frames.js";
 let src = fs.readFileSync(p, "utf8");
 
-const targetLine = 'const assetsRegistry = fs.existsSync(registryPath) ? JSON.parse(fs.readFileSync(registryPath, "utf8")) : null;';
-if (!src.includes(targetLine)) {
-  console.error("[ERR] Baris assetsRegistry tidak ditemukan di pipeline/4_render_frames.js");
-  process.exit(1);
-}
-
-const replacement = `let assetsRegistry = fs.existsSync(registryPath) ? JSON.parse(fs.readFileSync(registryPath, "utf8")) : null;
+if (!src.includes("Merged custom_assets.json:")) {
+  const regRegex = /\b(?:const|let)\s+assetsRegistry\s*=\s*fs\.existsSync\(registryPath\)\s*\?\s*JSON\.parse\(fs\.readFileSync\(registryPath,\s*["']utf8["']\)\)\s*:\s*null;/;
+  const match = src.match(regRegex);
+  if (!match) {
+    console.error("[ERR] Baris assetsRegistry tidak ditemukan di pipeline/4_render_frames.js");
+    process.exit(1);
+  }
+  const replacement = `let assetsRegistry = fs.existsSync(registryPath) ? JSON.parse(fs.readFileSync(registryPath, "utf8")) : null;
   {
     const customArg = args["custom-registry"] || "";
     const candidates = [
@@ -5344,9 +5392,7 @@ const replacement = `let assetsRegistry = fs.existsSync(registryPath) ? JSON.par
       console.log("[INFO] Merged custom_assets.json:", foundCustom);
     }
   }`;
-
-if (!src.includes("Merged custom_assets.json:")) {
-  src = src.replace(targetLine, replacement);
+  src = src.replace(match[0], replacement);
   fs.writeFileSync(p, src, "utf8");
 }
 console.log("[OK] 4_render_frames.js: dukungan --custom-registry & merge custom_assets.json aktif.");
