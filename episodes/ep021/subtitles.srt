@@ -4,7 +4,7 @@ jadi waktu kelas
 empat sd
 
 2
-00:00:02,160 --> 00:00:03,700
+00:00:02,200 --> 00:00:03,680
 aku tuh punya
 satu keahlihan
 
@@ -23,26 +23,25 @@ lagi pelajaran
 aku kebelet
 
 6
-00:00:10,500 --> 00:00:12,000
+00:00:10,480 --> 00:00:12,000
 aku angkat tangan
 terus dengan pd
 
 7
-00:00:12,000 --> 00:00:13,100
+00:00:12,000 --> 00:00:13,120
 nya ngomong ma
 
 8
-00:00:13,580 --> 00:00:14,120
+00:00:13,580 --> 00:00:14,080
 ijen pipis
 
 9
-00:00:14,860 --> 00:00:17,900
-ma itu
-buratna woi
+00:00:14,860 --> 00:00:19,320
+ma itu buratna
+buratna aja kaget
 
 10
-00:00:18,260 --> 00:00:20,020
-buratna aja kaget
+00:00:19,320 --> 00:00:20,020
 mendadak punya anak
 
 11
@@ -69,7 +68,7 @@ jauh lebih serem
 di kamar mandi
 
 16
-00:00:32,180 --> 00:00:33,100
+00:00:32,200 --> 00:00:33,100
 aku gak
 jadi pipis
 
@@ -78,17 +77,17 @@ jadi pipis
 sibuk mikir
 
 18
-00:00:35,000 --> 00:00:37,360
+00:00:35,020 --> 00:00:37,360
 besok menoleh
 ma nanya
 
 19
-00:00:37,700 --> 00:00:40,440
+00:00:37,700 --> 00:00:40,420
 kenapa aku jawab
 gak apa apa
 
 20
-00:00:40,440 --> 00:00:42,040
+00:00:40,420 --> 00:00:42,020
 bu emakku diam
 
 21
@@ -97,11 +96,11 @@ suasana ruang tamu
 mendadak sunyi banget
 
 22
-00:00:45,660 --> 00:00:46,640
+00:00:45,660 --> 00:00:46,620
 kayak lagi sidang
 
 23
-00:00:47,780 --> 00:00:49,560
+00:00:47,800 --> 00:00:49,560
 sekarang aku gak
 cuma mikirin kejadian
 

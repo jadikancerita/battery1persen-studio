@@ -99,66 +99,355 @@
     "meja_kelas": [
       {
         "type": "rect",
+        "composer": "v2",
         "anchor": "body",
-        "dx": 95,
-        "dy": -40,
-        "w": 46,
-        "h": 34,
-        "r": 8,
-        "fill": "rgba(255,253,246,0.92)",
-        "stroke": "#1d1b19"
+        "x": -118,
+        "y": 48,
+        "w": 236,
+        "h": 18,
+        "r": 6,
+        "fill": "#d99b66",
+        "width": 3.6
+      },
+      {
+        "type": "rect",
+        "anchor": "body",
+        "x": -114,
+        "y": 62,
+        "w": 228,
+        "h": 8,
+        "r": 3,
+        "fill": "#b87a46",
+        "width": 2.2
+      },
+      {
+        "type": "rect",
+        "anchor": "body",
+        "x": -98,
+        "y": 66,
+        "w": 12,
+        "h": 88,
+        "r": 4,
+        "fill": "#a86b3c",
+        "width": 3.0
+      },
+      {
+        "type": "rect",
+        "anchor": "body",
+        "x": 86,
+        "y": 66,
+        "w": 12,
+        "h": 88,
+        "r": 4,
+        "fill": "#a86b3c",
+        "width": 3.0
+      },
+      {
+        "type": "rect",
+        "anchor": "body",
+        "x": -64,
+        "y": 34,
+        "w": 54,
+        "h": 14,
+        "r": 4,
+        "fill": "#fffdf6",
+        "width": 2.6
+      },
+      {
+        "type": "line",
+        "anchor": "body",
+        "x1": 12,
+        "y1": 42,
+        "x2": 58,
+        "y2": 36,
+        "stroke": "#e67e22",
+        "width": 3.2
       }
     ],
     "papan_tulis": [
       {
         "type": "rect",
+        "composer": "v2",
         "anchor": "body",
-        "dx": 95,
-        "dy": -40,
-        "w": 46,
-        "h": 34,
+        "x": -158,
+        "y": -146,
+        "w": 116,
+        "h": 96,
         "r": 8,
-        "fill": "rgba(255,253,246,0.92)",
-        "stroke": "#1d1b19"
+        "fill": "#b97a45",
+        "width": 3.4
+      },
+      {
+        "type": "rect",
+        "anchor": "body",
+        "x": -150,
+        "y": -138,
+        "w": 100,
+        "h": 80,
+        "r": 5,
+        "fill": "#2e5a44",
+        "width": 2.6
+      },
+      {
+        "type": "line",
+        "anchor": "body",
+        "x1": -138,
+        "y1": -116,
+        "x2": -66,
+        "y2": -116,
+        "stroke": "#fffdf6",
+        "width": 2.4
+      },
+      {
+        "type": "line",
+        "anchor": "body",
+        "x1": -138,
+        "y1": -98,
+        "x2": -82,
+        "y2": -98,
+        "stroke": "#fffdf6",
+        "width": 2.4
+      },
+      {
+        "type": "line",
+        "anchor": "body",
+        "x1": -138,
+        "y1": -80,
+        "x2": -74,
+        "y2": -80,
+        "stroke": "#fffdf6",
+        "width": 2.4
+      },
+      {
+        "type": "rect",
+        "anchor": "body",
+        "x": -124,
+        "y": -50,
+        "w": 48,
+        "h": 8,
+        "r": 3,
+        "fill": "#fffdf6",
+        "width": 2.2
       }
     ],
     "wastafel_toilet": [
       {
         "type": "rect",
+        "composer": "v2",
         "anchor": "body",
-        "dx": 95,
-        "dy": -40,
-        "w": 46,
-        "h": 34,
-        "r": 8,
-        "fill": "rgba(255,253,246,0.92)",
-        "stroke": "#1d1b19"
+        "x": -146,
+        "y": -122,
+        "w": 68,
+        "h": 74,
+        "r": 10,
+        "fill": "#d6eaf8",
+        "width": 3.2
+      },
+      {
+        "type": "line",
+        "anchor": "body",
+        "x1": -132,
+        "y1": -104,
+        "x2": -108,
+        "y2": -74,
+        "stroke": "#ffffff",
+        "width": 2.4
+      },
+      {
+        "type": "line",
+        "anchor": "body",
+        "x1": -112,
+        "y1": -10,
+        "x2": -112,
+        "y2": -42,
+        "width": 3.6
+      },
+      {
+        "type": "line",
+        "anchor": "body",
+        "x1": -112,
+        "y1": -42,
+        "x2": -94,
+        "y2": -42,
+        "width": 3.6
+      },
+      {
+        "type": "line",
+        "anchor": "body",
+        "x1": -94,
+        "y1": -42,
+        "x2": -94,
+        "y2": -30,
+        "width": 3.0
+      },
+      {
+        "type": "circle",
+        "anchor": "body",
+        "x": -94,
+        "y": -18,
+        "r": 5,
+        "fill": "#5dade2",
+        "width": 2.2
+      },
+      {
+        "type": "rect",
+        "anchor": "body",
+        "x": -154,
+        "y": -10,
+        "w": 84,
+        "h": 30,
+        "r": 10,
+        "fill": "#fffdf6",
+        "width": 3.4
+      },
+      {
+        "type": "rect",
+        "anchor": "body",
+        "x": -120,
+        "y": 20,
+        "w": 16,
+        "h": 32,
+        "r": 4,
+        "fill": "#bdc3c7",
+        "width": 2.6
       }
     ],
     "mikrofon_panggung": [
       {
+        "type": "circle",
+        "composer": "v2",
+        "anchor": "body",
+        "x": 74,
+        "y": -44,
+        "r": 17,
+        "fill": "#aeb6bf",
+        "width": 3.2
+      },
+      {
+        "type": "line",
+        "anchor": "body",
+        "x1": 60,
+        "y1": -44,
+        "x2": 88,
+        "y2": -44,
+        "width": 2.4
+      },
+      {
         "type": "rect",
         "anchor": "body",
-        "dx": 95,
-        "dy": -40,
-        "w": 46,
+        "x": 68,
+        "y": -28,
+        "w": 12,
         "h": 34,
-        "r": 8,
-        "fill": "rgba(255,253,246,0.92)",
-        "stroke": "#1d1b19"
+        "r": 5,
+        "fill": "#2c3e50",
+        "width": 2.8
+      },
+      {
+        "type": "line",
+        "anchor": "body",
+        "x1": 74,
+        "y1": 6,
+        "x2": 74,
+        "y2": 134,
+        "width": 3.6
+      },
+      {
+        "type": "line",
+        "anchor": "body",
+        "x1": 48,
+        "y1": 134,
+        "x2": 100,
+        "y2": 134,
+        "width": 3.6
+      },
+      {
+        "type": "line",
+        "anchor": "body",
+        "x1": 98,
+        "y1": -54,
+        "x2": 112,
+        "y2": -62,
+        "stroke": "#e67e22",
+        "width": 2.6
+      },
+      {
+        "type": "line",
+        "anchor": "body",
+        "x1": 100,
+        "y1": -42,
+        "x2": 116,
+        "y2": -42,
+        "stroke": "#e67e22",
+        "width": 2.6
+      },
+      {
+        "type": "line",
+        "anchor": "body",
+        "x1": 98,
+        "y1": -30,
+        "x2": 112,
+        "y2": -22,
+        "stroke": "#e67e22",
+        "width": 2.6
       }
     ],
     "tas_sekolah": [
       {
         "type": "rect",
+        "composer": "v2",
         "anchor": "body",
-        "dx": 95,
-        "dy": -40,
-        "w": 46,
-        "h": 34,
-        "r": 8,
-        "fill": "rgba(255,253,246,0.92)",
-        "stroke": "#1d1b19"
+        "x": 82,
+        "y": -44,
+        "w": 22,
+        "h": 12,
+        "r": 5,
+        "fill": "#922b21",
+        "width": 2.8
+      },
+      {
+        "type": "rect",
+        "anchor": "body",
+        "x": 64,
+        "y": -34,
+        "w": 58,
+        "h": 74,
+        "r": 14,
+        "fill": "#e74c3c",
+        "width": 3.4
+      },
+      {
+        "type": "rect",
+        "anchor": "body",
+        "x": 66,
+        "y": -32,
+        "w": 54,
+        "h": 28,
+        "r": 10,
+        "fill": "#c0392b",
+        "width": 2.8
+      },
+      {
+        "type": "rect",
+        "anchor": "body",
+        "x": 74,
+        "y": 6,
+        "w": 38,
+        "h": 24,
+        "r": 6,
+        "fill": "#fadbd8",
+        "width": 2.6
+      },
+      {
+        "type": "rect",
+        "anchor": "body",
+        "x": 88,
+        "y": -8,
+        "w": 10,
+        "h": 14,
+        "r": 3,
+        "fill": "#f9e79f",
+        "width": 2.2
       }
     ]
   }
