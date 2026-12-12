@@ -1,8 +1,8 @@
 # REPO_BUNDLE — battery1persen-studio
 
-- **Versi Bundle:** `v16-3bb8587`
-- **Diperbarui:** `2026-12-12 05:11:41 WIB`
-- **Perubahan:** feat(ep020): add finalized 4-segment script and VO metadata (Tahap 5)
+- **Versi Bundle:** `v17-93d5a5f`
+- **Diperbarui:** `2026-12-12 08:03:42 WIB`
+- **Perubahan:** fix(visual): add v6 hand-drawn paws, align helmet fit, and register Ep.020 exprs
 - **Raw URL:** https://raw.githubusercontent.com/jadikancerita/battery1persen-studio/state/REPO_BUNDLE.md
 
 ---
@@ -865,7 +865,7 @@ VOICE CHARACTER: Riko — pria Indonesia awal 20-an, santai, deadpan ringan, sem
       "motion": "look_glance"
     },
     "jatuh_kasur_pasrah": {
-      "yOffset": 84,
+      "yOffset": 64,
       "tilt": 0.14,
       "slouchH": 34,
       "sitBlend": 0.25,
@@ -1251,6 +1251,24 @@ VOICE CHARACTER: Riko — pria Indonesia awal 20-an, santai, deadpan ringan, sem
       "earDroop": 0.55,
       "smile": 0.2,
       "browMode": "sleepy"
+    },
+    "overthinking": {
+      "lidDrop": 0.64,
+      "pupilR": 4.4,
+      "eyeLookX": -2.4,
+      "eyeLookY": -2.6,
+      "earDroop": 0.46,
+      "smile": 0.14,
+      "browMode": "furrowed"
+    },
+    "resigned": {
+      "lidDrop": 0.86,
+      "pupilR": 4.2,
+      "eyeLookX": 0.0,
+      "eyeLookY": 3.6,
+      "earDroop": 0.68,
+      "smile": 0.18,
+      "browMode": "sad_tilt"
     }
   },
   "bgPalettes": {
@@ -1495,36 +1513,51 @@ MB.drawLimbs = (ctx, bx, bw, bh, sit, sprawl, armPose, legPose, phase) => {
   let lx1 = bx - 22, ly1 = shY + 44 + wave, rx1 = bx + bw + 22, ry1 = shY + 44 - wave;
   if (["wave_hand", "freeze_up", "touch_helmet", "hold_phone", "sprawl_limp"].includes(armPose)) {
     const shY = by + bh * 0.48;
-    const ink = { width: 4.4, color: "#1d1b19", amp: 0.9, overshoot: 2.5, seed: 31 };
+    const ink = { width: 5, color: "#1d1b19", amp: 1.0, overshoot: 2.2, seed: 31 };
+    const paw = (hx, hy, seed) => {
+      MB.strokeCleanPoly(ctx, MB.getCleanRoundedPts(hx - 7, hy - 7, 14, 14, 7, seed, 0.9), { width: 3.8, fill: "#fffdf6", overshoot: 1.8 });
+    };
     if (armPose === "wave_hand") {
       const wave = Math.sin(ph * 5.2) * 18;
-      MB.drawCleanInkLine(ctx, bx + 6, shY, bx - 16, by + bh * 0.74, ink);
-      MB.drawCleanInkLine(ctx, bx + bw - 6, shY - 2, bx + bw + 26, by + bh * 0.18, ink);
-      MB.drawCleanInkLine(ctx, bx + bw + 26, by + bh * 0.18, bx + bw + 34 + wave, by - bh * 0.08, { ...ink, seed: 37 });
+      const lx = bx - 16, ly = by + bh * 0.74;
+      const rx = bx + bw + 34 + wave, ry = by - bh * 0.08;
+      MB.drawCleanInkLine(ctx, bx + 6, shY, lx, ly, ink);
+      paw(lx, ly, 32);
+      MB.drawCleanInkLine(ctx, bx + bw - 6, shY - 2, bx + bw + 26, by + bh * 0.18, { ...ink, seed: 35 });
+      MB.drawCleanInkLine(ctx, bx + bw + 26, by + bh * 0.18, rx, ry, { ...ink, seed: 37 });
+      paw(rx, ry, 38);
       MB.drawCleanInkLine(ctx, bx + bw + 44 + wave * 0.7, by - bh * 0.12, bx + bw + 52 + wave * 0.7, by - bh * 0.03, { width: 2.2, color: "rgba(29,27,25,0.55)", amp: 0.4, overshoot: 1, seed: 41 });
     } else if (armPose === "freeze_up") {
-      MB.drawCleanInkLine(ctx, bx + 6, shY, bx - 20, by + bh * 0.66, ink);
-      MB.drawCleanInkLine(ctx, bx + bw - 6, shY - 2, bx + bw + 24, by + bh * 0.16, ink);
-      MB.drawCleanInkLine(ctx, bx + bw + 24, by + bh * 0.16, bx + bw + 20, by - bh * 0.06, { ...ink, seed: 43 });
-      MB.drawCleanInkLine(ctx, bx + bw + 32, by - bh * 0.10, bx + bw + 42, by - bh * 0.15, { width: 2.4, color: "#1d1b19", amp: 0.3, overshoot: 1, seed: 47 });
-      MB.drawCleanInkLine(ctx, bx + bw + 34, by - bh * 0.01, bx + bw + 45, by - bh * 0.01, { width: 2.4, color: "#1d1b19", amp: 0.3, overshoot: 1, seed: 49 });
+      const lx = bx - 22, ly = by + bh * 0.34;
+      const rx = bx + bw + 28, ry = by + bh * 0.02;
+      MB.drawCleanInkLine(ctx, bx + 6, shY, lx, ly, { ...ink, seed: 43 });
+      paw(lx, ly, 44);
+      MB.drawCleanInkLine(ctx, bx + bw - 6, shY - 2, bx + bw + 24, by + bh * 0.22, { ...ink, seed: 45 });
+      MB.drawCleanInkLine(ctx, bx + bw + 24, by + bh * 0.22, rx, ry, { ...ink, seed: 47 });
+      paw(rx, ry, 48);
     } else if (armPose === "touch_helmet") {
       const rub = Math.sin(ph * 3.6) * 3.5;
-      MB.drawCleanInkLine(ctx, bx + 6, shY + 2, bx - 14, by + bh * 0.76, ink);
-      MB.drawCleanInkLine(ctx, bx + bw - 6, shY - 2, bx + bw + 24, by + bh * 0.14, ink);
-      MB.drawCleanInkLine(ctx, bx + bw + 24, by + bh * 0.14, bx + bw * 0.56 + rub, by - 10, { ...ink, seed: 53 });
+      const lx = bx - 14, ly = by + bh * 0.76;
+      const rx = bx + bw * 0.64 + rub, ry = by + 6;
+      MB.drawCleanInkLine(ctx, bx + 6, shY + 2, lx, ly, { ...ink, seed: 49 });
+      paw(lx, ly, 50);
+      MB.drawCleanInkLine(ctx, bx + bw - 6, shY - 2, bx + bw + 24, by + bh * 0.14, { ...ink, seed: 51 });
+      MB.drawCleanInkLine(ctx, bx + bw + 24, by + bh * 0.14, rx, ry, { ...ink, seed: 53 });
+      paw(rx, ry, 54);
     } else if (armPose === "hold_phone") {
-      MB.drawCleanInkLine(ctx, bx + 8, shY + 4, -14, by + bh * 0.62, ink);
-      MB.drawCleanInkLine(ctx, bx + bw - 8, shY + 4, 14, by + bh * 0.62, { ...ink, seed: 59 });
-      ctx.save();
-      ctx.fillStyle = "#2b2d38";
-      ctx.beginPath(); ctx.roundRect(-13, by + bh * 0.45, 26, 36, 5); ctx.fill();
-      ctx.fillStyle = "rgba(218, 240, 255, 0.90)";
-      ctx.beginPath(); ctx.roundRect(-10, by + bh * 0.47, 20, 30, 3); ctx.fill();
-      ctx.restore();
+      MB.drawCleanInkLine(ctx, bx + 8, shY + 4, -14, by + bh * 0.56, { ...ink, seed: 55 });
+      MB.drawCleanInkLine(ctx, bx + bw - 8, shY + 4, 14, by + bh * 0.56, { ...ink, seed: 59 });
+      MB.strokeCleanPoly(ctx, MB.getCleanRoundedPts(-13, by + bh * 0.45, 26, 38, 5, 57, 0.8), { width: 3.2, fill: "#2b2d38", overshoot: 1.8 });
+      MB.strokeCleanPoly(ctx, MB.getCleanRoundedPts(-10, by + bh * 0.47, 20, 31, 3, 58, 0.6), { width: 2.0, fill: "rgba(218, 240, 255, 0.92)", overshoot: 1.2 });
+      paw(-14, by + bh * 0.56, 56);
+      paw(14, by + bh * 0.56, 60);
     } else if (armPose === "sprawl_limp") {
-      MB.drawCleanInkLine(ctx, bx + 6, shY + 6, bx - 36, by + bh * 0.78, ink);
-      MB.drawCleanInkLine(ctx, bx + bw - 6, shY + 6, bx + bw + 36, by + bh * 0.78, { ...ink, seed: 61 });
+      const lx = bx - 36, ly = by + bh * 0.78;
+      const rx = bx + bw + 36, ry = by + bh * 0.78;
+      MB.drawCleanInkLine(ctx, bx + 6, shY + 6, lx, ly, { ...ink, seed: 61 });
+      paw(lx, ly, 62);
+      MB.drawCleanInkLine(ctx, bx + bw - 6, shY + 6, rx, ry, { ...ink, seed: 63 });
+      paw(rx, ry, 64);
     }
     return;
   }
@@ -1946,9 +1979,10 @@ MB.drawSubtitle = (ctx, activeCue, words, tAudio, subtitleMode) => {
       if (propName === "parkiran_lambaian") bubble(324, 352 + Math.sin(ph * 1.3) * 5, 98, 36, "~ hai!");
       if (propName === "parkiran_salah_alamat") bubble(316, 352 + Math.sin(ph * 1.3) * 5, 118, 36, "eh salah... →");
       if (propName === "parkiran_helm") {
-        const hm = clampBox(head.x - 42, head.y - 68, 84, 50);
-        MB.strokeCleanPoly(ctx, MB.getCleanRoundedPts(hm.x, hm.y, hm.w, hm.h, 22, 440 + boil, 0.85), { width: 3.8, fill: "#fffdf6", overshoot: 2.2 });
-        MB.strokeCleanPoly(ctx, MB.getCleanRoundedPts(hm.x + 10, hm.y + 18, hm.w - 20, 18, 7, 442, 0.6), { width: 2.4, fill: "rgba(214,234,248,0.75)", overshoot: 1.5 });
+        const hm = clampBox(head.x - 62, head.y - 86, 124, 58);
+        MB.strokeCleanPoly(ctx, MB.getCleanRoundedPts(hm.x, hm.y, hm.w, hm.h, 26, 440 + boil, 0.85), { width: 4.0, fill: "#fffdf6", overshoot: 2.2 });
+        MB.strokeCleanPoly(ctx, MB.getCleanRoundedPts(hm.x + 14, hm.y + 26, hm.w - 28, 20, 8, 442, 0.65), { width: 2.6, fill: "rgba(214,234,248,0.82)", overshoot: 1.6 });
+        MB.drawCleanInkLine(ctx, hm.x + 24, hm.y + 32, hm.x + 42, hm.y + 40, { width: 2.0, color: "rgba(255,255,255,0.85)", amp: 0.4, overshoot: 1.0, seed: 445 });
       }
       return;
     }
