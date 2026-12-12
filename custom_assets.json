@@ -1,5 +1,48 @@
 {
-  "poses": {},
+  "poses": {
+    "angkat_tangan_pede": {
+      "yOffset": 4,
+      "tilt": 0.02,
+      "slouchH": 10,
+      "sitBlend": 0,
+      "sprawlBlend": 0,
+      "flyHeight": 0,
+      "wingAngle": 0.2,
+      "wingDroop": 0.15,
+      "lidDrop": 0.72,
+      "pupilR": 4.5,
+      "eyeLookX": 0,
+      "eyeLookY": 2.2,
+      "earDroop": 0.25,
+      "smile": 0.35,
+      "browMode": "sleepy",
+      "armPose": "droop",
+      "legPose": "stand",
+      "tailPose": "lazy",
+      "nodAmp": 1.0
+    },
+    "tunduk_malu": {
+      "yOffset": 4,
+      "tilt": 0.02,
+      "slouchH": 10,
+      "sitBlend": 0,
+      "sprawlBlend": 0,
+      "flyHeight": 0,
+      "wingAngle": 0.2,
+      "wingDroop": 0.15,
+      "lidDrop": 0.72,
+      "pupilR": 4.5,
+      "eyeLookX": 0,
+      "eyeLookY": 2.2,
+      "earDroop": 0.25,
+      "smile": 0.35,
+      "browMode": "sleepy",
+      "armPose": "droop",
+      "legPose": "stand",
+      "tailPose": "lazy",
+      "nodAmp": 1.0
+    }
+  },
   "exprs": {
     "overthinking": {
       "lidDrop": 0.65,
@@ -11,6 +54,15 @@
       "browMode": "sleepy"
     },
     "resigned": {
+      "lidDrop": 0.65,
+      "pupilR": 4.5,
+      "eyeLookX": 0.0,
+      "eyeLookY": 1.8,
+      "earDroop": 0.25,
+      "smile": 0.3,
+      "browMode": "sleepy"
+    },
+    "tired": {
       "lidDrop": 0.65,
       "pupilR": 4.5,
       "eyeLookX": 0.0,
@@ -31,7 +83,83 @@
       240,
       224,
       178
+    ],
+    "ruang_kelas_pagi": [
+      240,
+      224,
+      178
+    ],
+    "toilet_sekolah": [
+      240,
+      224,
+      178
     ]
   },
-  "props": {}
+  "props": {
+    "meja_kelas": [
+      {
+        "type": "rect",
+        "anchor": "body",
+        "dx": 95,
+        "dy": -40,
+        "w": 46,
+        "h": 34,
+        "r": 8,
+        "fill": "rgba(255,253,246,0.92)",
+        "stroke": "#1d1b19"
+      }
+    ],
+    "papan_tulis": [
+      {
+        "type": "rect",
+        "anchor": "body",
+        "dx": 95,
+        "dy": -40,
+        "w": 46,
+        "h": 34,
+        "r": 8,
+        "fill": "rgba(255,253,246,0.92)",
+        "stroke": "#1d1b19"
+      }
+    ],
+    "wastafel_toilet": [
+      {
+        "type": "rect",
+        "anchor": "body",
+        "dx": 95,
+        "dy": -40,
+        "w": 46,
+        "h": 34,
+        "r": 8,
+        "fill": "rgba(255,253,246,0.92)",
+        "stroke": "#1d1b19"
+      }
+    ],
+    "mikrofon_panggung": [
+      {
+        "type": "rect",
+        "anchor": "body",
+        "dx": 95,
+        "dy": -40,
+        "w": 46,
+        "h": 34,
+        "r": 8,
+        "fill": "rgba(255,253,246,0.92)",
+        "stroke": "#1d1b19"
+      }
+    ],
+    "tas_sekolah": [
+      {
+        "type": "rect",
+        "anchor": "body",
+        "dx": 95,
+        "dy": -40,
+        "w": 46,
+        "h": 34,
+        "r": 8,
+        "fill": "rgba(255,253,246,0.92)",
+        "stroke": "#1d1b19"
+      }
+    ]
+  }
 }
