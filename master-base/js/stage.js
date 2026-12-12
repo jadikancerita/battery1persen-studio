@@ -121,40 +121,50 @@ MB.drawSubtitle = (ctx, activeCue, words, tAudio, subtitleMode) => {
       customShapes.forEach((sh, idx) => {
         const ref = anchors?.[sh.anchor || "body"] || body;
         const bobY = sh.floatAmp ? Math.sin(t * (sh.floatFreq || 2.2) + idx) * sh.floatAmp : 0;
-        const cw = Math.min(Number(sh.w || 40), 420), ch = Math.min(Number(sh.h || 30), 456);
-        const ox = Math.max(24, Math.min(446 - cw, ref.x + Number(sh.dx || 0)));
-        const oy = Math.max(282, Math.min(740 - ch, ref.y + Number(sh.dy || 0) + bobY));
-        ctx.save();
-        if (sh.fill) ctx.fillStyle = sh.fill;
-        if (sh.stroke) {
-          ctx.strokeStyle = sh.stroke;
-          ctx.lineWidth = Number(sh.lineWidth || 2.8);
-        }
+        const offX = Number(sh.x ?? sh.dx ?? 0);
+        const offY = Number(sh.y ?? sh.dy ?? 0);
+        const rawX = ref.x + offX;
+        const rawY = ref.y + offY + bobY;
         const kind = sh.type || "rect";
+        ctx.save();
         if (kind === "rect") {
-          ctx.beginPath();
-          ctx.roundRect(ox, oy, Number(sh.w || 40), Number(sh.h || 30), Number(sh.r || 8));
-          if (sh.fill) ctx.fill();
-          if (sh.stroke) ctx.stroke();
+          const b = clampBox(rawX, rawY, Number(sh.w || 40), Number(sh.h || 30));
+          MB.strokeCleanPoly(ctx, MB.getCleanRoundedPts(b.x, b.y, b.w, b.h, Number(sh.r || 8), 210 + idx + boil, 0.85), {
+            width: Number(sh.width || sh.lineWidth || 2.8),
+            color: sh.stroke || "#1d1b19",
+            fill: sh.fill || null,
+            overshoot: 2.2
+          });
         } else if (kind === "circle") {
+          const r = Number(sh.r || 14);
+          const cx0 = Math.max(24 + r, Math.min(446 - r, rawX));
+          const cy0 = Math.max(282 + r, Math.min(740 - r, rawY));
           ctx.beginPath();
-          ctx.arc(ox, oy, Number(sh.r || 16), 0, Math.PI * 2);
-          if (sh.fill) ctx.fill();
-          if (sh.stroke) ctx.stroke();
+          ctx.arc(cx0, cy0, r, 0, Math.PI * 2);
+          if (sh.fill) { ctx.fillStyle = sh.fill; ctx.fill(); }
+          ctx.strokeStyle = sh.stroke || "#1d1b19";
+          ctx.lineWidth = Number(sh.width || sh.lineWidth || 2.6);
+          ctx.stroke();
         } else if (kind === "line") {
-          MB.drawCleanInkLine(ctx, ox, oy, ref.x + Number(sh.dx2 ?? (Number(sh.dx || 0) + 30)), ref.y + Number(sh.dy2 ?? sh.dy ?? 0) + bobY, {
-            width: Number(sh.lineWidth || 3.0),
+          const x1 = ref.x + Number(sh.x1 ?? offX);
+          const y1 = ref.y + Number(sh.y1 ?? offY) + bobY;
+          const x2 = ref.x + Number(sh.x2 ?? sh.dx2 ?? (offX + 30));
+          const y2 = ref.y + Number(sh.y2 ?? sh.dy2 ?? offY) + bobY;
+          MB.drawCleanInkLine(ctx, x1, y1, x2, y2, {
+            width: Number(sh.width || sh.lineWidth || 3.0),
             color: sh.stroke || "#1d1b19",
             amp: 0.75,
             overshoot: 2.0,
             seed: 200 + idx
           });
         } else if (kind === "text" && sh.text) {
+          const tx = Math.max(48, Math.min(422, rawX));
+          const ty = Math.max(296, Math.min(726, rawY));
           ctx.font = sh.font || 'bold 16px "Patrick Hand", cursive';
           ctx.fillStyle = sh.fill || "#1d1b19";
           ctx.textAlign = "center";
           ctx.textBaseline = "middle";
-          ctx.fillText(String(sh.text), ox, oy);
+          ctx.fillText(String(sh.text), tx, ty);
         }
         ctx.restore();
       });
