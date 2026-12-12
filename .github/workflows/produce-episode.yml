@@ -1,4 +1,6 @@
 name: Produce battery1persen Episode
+run-name: >-
+  🎬 Ep. #${{ inputs.episode_id || github.event.client_payload.episode_id || github.event.inputs.episode_id || '000' }} · ${{ (inputs.mode || github.event.client_payload.mode || github.event.inputs.mode) == 'preview' && 'Preview' || 'Render Full' }}
 on:
   workflow_call:
     inputs:
@@ -37,7 +39,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Fetch Episode Inputs from Branch state
+      - name: 1. Ambil Input & Aset
         run: |
           EP=$(printf "%03d" "$((10#$RAW_EP))")
           mkdir -p "workspace/episodes/ep$EP"
@@ -57,19 +59,19 @@ jobs:
           cache: "npm"
           cache-dependency-path: "pipeline/package-lock.json"
 
-      - name: Install Dependencies
+      - name: 2. Siapkan Environment
         run: |
           sudo apt-get update && sudo apt-get install -y ffmpeg fonts-noto-core
           pip install -r pipeline/requirements.txt
           npm --prefix pipeline ci
           npx --prefix pipeline playwright install chromium --with-deps
 
-      - name: Notify Started
+      - name: Kirim Notifikasi Mulai
         run: |
           EP=$(printf "%03d" "$((10#$RAW_EP))")
           python pipeline/6_telegram_notify.py --status started --episode "$EP" --chat-id "$CID" --mode "$MODE"
 
-      - name: Run Production Pipeline (1 to 5)
+      - name: 3. Jalankan Pipeline (1-5)
         run: |
           set -euo pipefail
           EP=$(printf "%03d" "$((10#$RAW_EP))")
@@ -93,7 +95,8 @@ jobs:
           run_step "4_render_frames" node pipeline/4_render_frames.js --html "master-base/index.html" --registry "master-base/assets_library.json" --custom-registry "workspace/custom_assets.json" --outdir "$OUTDIR" --submode "word_pill" --mode "$MODE"
           run_step "5_mux_ffmpeg" bash pipeline/5_mux_ffmpeg.sh "$EP" "$OUTDIR" "$MODE"
 
-      - name: Save Light Metadata to Branch state
+      - name: 4. Simpan Metadata
+        if: always()
         run: |
           EP=$(printf "%03d" "$((10#$RAW_EP))")
           git fetch origin state
@@ -109,13 +112,13 @@ jobs:
           git add .
           git diff --cached --quiet || (git commit -m "chore(state): archive ep$EP ($MODE)" && git push origin HEAD:state)
 
-      - name: Send Preview to Telegram
+      - name: 5. Kirim Preview
         if: success() && env.MODE == 'preview'
         run: |
           EP=$(printf "%03d" "$((10#$RAW_EP))")
           python pipeline/6_telegram_notify.py --status preview --episode "$EP" --outdir "workspace/episodes/ep$EP" --chat-id "$CID" --mode "preview"
 
-      - name: Upload Final MP4 to Release & Telegram
+      - name: 5. Kirim Hasil Final
         if: success() && env.MODE != 'preview'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -125,7 +128,7 @@ jobs:
           gh release create "ep-$EP" "$MP4" --title "Episode $EP" --notes "Rendered via GitHub Bot" || gh release upload "ep-$EP" "$MP4" --clobber
           python pipeline/6_telegram_notify.py --status success --episode "$EP" --outdir "workspace/episodes/ep$EP" --chat-id "$CID" --mode "full"
 
-      - name: Notify Failed
+      - name: Laporkan Kegagalan
         if: failure()
         run: |
           EP=$(printf "%03d" "$((10#$RAW_EP))")

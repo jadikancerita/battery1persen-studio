@@ -84,7 +84,7 @@ def build_preview_summary(outdir: str, ep: str) -> str:
     ws = json.load(open(words_p, encoding="utf-8"))
     words_preview = " ".join(w.get("word", "") for w in ws)[:420]
   return (
-      f"👀 Preview Ep. #{ep}"
+      f"👀 Ep. #{ep} · Preview Siap"
       + (f" — {title}" if title else "")
       + f"\n⏱ Durasi: {dur}s | Subtitle: clean_srt\n"
       + (f"🗣️ Transkrip VO: \"{words_preview}\"\n\n" if words_preview else "\n")
@@ -117,11 +117,11 @@ def main() -> None:
   }
   try:
     if args.status == "started":
-      label = "Preview cepat" if args.mode == "preview" else "Render FULL"
+      mode_lbl = "Preview" if args.mode == "preview" else "Render Full"
       tg_post_json(
           token,
           "sendMessage",
-          {"chat_id": chat_id, "text": f"⏳ {label} Ep. #{ep} dimulai..."},
+          {"chat_id": chat_id, "text": f"⏳ Ep. #{ep} · {mode_lbl} — Dimulai..."},
       )
     elif args.status == "preview":
       prev_mp4 = os.path.join(args.outdir, f"preview_ep{ep}.mp4")
@@ -157,23 +157,29 @@ def main() -> None:
             chat_id,
             "video",
             full_mp4,
-            f"✅ Ep. #{ep} FINAL selesai (1080x1920 30fps · clean_srt).",
+            f"✅ Ep. #{ep} · Render Full — Selesai (1080x1920 30fps · clean_srt).",
             main_menu,
         )
     elif args.status == "failed":
-      err_detail = "Pipeline berhenti di salah satu tahap (cek log Actions)."
+      mode_lbl = "Preview" if args.mode == "preview" else "Render Full"
+      run_id = os.environ.get("GITHUB_RUN_ID", "").strip()
+      err_detail = "Pipeline berhenti pada tahap 3. Jalankan Pipeline (1-5)."
       err_file = os.path.join(args.outdir, "validation_error.txt") if args.outdir else ""
       if err_file and os.path.isfile(err_file):
         txt = open(err_file, encoding="utf-8", errors="replace").read().strip()
         if txt:
-          err_detail = txt[:3500]
+          err_detail = txt[:3200]
+      fail_rows = []
+      if run_id:
+        fail_rows.append([{"text": "🔍 Detail Log Error", "callback_data": f"errlog:{run_id}:{ep}"}])
+      fail_rows.extend(main_menu["inline_keyboard"])
       tg_post_json(
           token,
           "sendMessage",
           {
               "chat_id": chat_id,
-              "text": f"❌ Gagal Ep. #{ep}: {err_detail}",
-              "reply_markup": main_menu,
+              "text": f"❌ Ep. #{ep} · {mode_lbl} — Gagal\n{err_detail}",
+              "reply_markup": {"inline_keyboard": fail_rows},
           },
       )
   except Exception as exc:
