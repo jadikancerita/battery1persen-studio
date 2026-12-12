@@ -146,10 +146,12 @@ MB.drawSubtitle = (ctx, activeCue, words, tAudio, subtitleMode) => {
           ctx.lineWidth = Number(sh.width || sh.lineWidth || 2.6);
           ctx.stroke();
         } else if (kind === "line") {
-          const x1 = ref.x + Number(sh.x1 ?? offX);
-          const y1 = ref.y + Number(sh.y1 ?? offY) + bobY;
-          const x2 = ref.x + Number(sh.x2 ?? sh.dx2 ?? (offX + 30));
-          const y2 = ref.y + Number(sh.y2 ?? sh.dy2 ?? offY) + bobY;
+          const clampX = v => Math.max(24, Math.min(446, v));
+          const clampY = v => Math.max(282, Math.min(740, v));
+          const x1 = clampX(ref.x + Number(sh.x1 ?? offX));
+          const y1 = clampY(ref.y + Number(sh.y1 ?? offY) + bobY);
+          const x2 = clampX(ref.x + Number(sh.x2 ?? sh.dx2 ?? (offX + 30)));
+          const y2 = clampY(ref.y + Number(sh.y2 ?? sh.dy2 ?? offY) + bobY);
           MB.drawCleanInkLine(ctx, x1, y1, x2, y2, {
             width: Number(sh.width || sh.lineWidth || 3.0),
             color: sh.stroke || "#1d1b19",
