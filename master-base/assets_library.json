@@ -367,7 +367,7 @@
       "motion": "look_glance"
     },
     "jatuh_kasur_pasrah": {
-      "yOffset": 84,
+      "yOffset": 64,
       "tilt": 0.14,
       "slouchH": 34,
       "sitBlend": 0.25,
@@ -753,6 +753,24 @@
       "earDroop": 0.55,
       "smile": 0.2,
       "browMode": "sleepy"
+    },
+    "overthinking": {
+      "lidDrop": 0.64,
+      "pupilR": 4.4,
+      "eyeLookX": -2.4,
+      "eyeLookY": -2.6,
+      "earDroop": 0.46,
+      "smile": 0.14,
+      "browMode": "furrowed"
+    },
+    "resigned": {
+      "lidDrop": 0.86,
+      "pupilR": 4.2,
+      "eyeLookX": 0.0,
+      "eyeLookY": 3.6,
+      "earDroop": 0.68,
+      "smile": 0.18,
+      "browMode": "sad_tilt"
     }
   },
   "bgPalettes": {

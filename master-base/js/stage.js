@@ -108,9 +108,10 @@ MB.drawSubtitle = (ctx, activeCue, words, tAudio, subtitleMode) => {
       if (propName === "parkiran_lambaian") bubble(324, 352 + Math.sin(ph * 1.3) * 5, 98, 36, "~ hai!");
       if (propName === "parkiran_salah_alamat") bubble(316, 352 + Math.sin(ph * 1.3) * 5, 118, 36, "eh salah... →");
       if (propName === "parkiran_helm") {
-        const hm = clampBox(head.x - 42, head.y - 68, 84, 50);
-        MB.strokeCleanPoly(ctx, MB.getCleanRoundedPts(hm.x, hm.y, hm.w, hm.h, 22, 440 + boil, 0.85), { width: 3.8, fill: "#fffdf6", overshoot: 2.2 });
-        MB.strokeCleanPoly(ctx, MB.getCleanRoundedPts(hm.x + 10, hm.y + 18, hm.w - 20, 18, 7, 442, 0.6), { width: 2.4, fill: "rgba(214,234,248,0.75)", overshoot: 1.5 });
+        const hm = clampBox(head.x - 62, head.y - 86, 124, 58);
+        MB.strokeCleanPoly(ctx, MB.getCleanRoundedPts(hm.x, hm.y, hm.w, hm.h, 26, 440 + boil, 0.85), { width: 4.0, fill: "#fffdf6", overshoot: 2.2 });
+        MB.strokeCleanPoly(ctx, MB.getCleanRoundedPts(hm.x + 14, hm.y + 26, hm.w - 28, 20, 8, 442, 0.65), { width: 2.6, fill: "rgba(214,234,248,0.82)", overshoot: 1.6 });
+        MB.drawCleanInkLine(ctx, hm.x + 24, hm.y + 32, hm.x + 42, hm.y + 40, { width: 2.0, color: "rgba(255,255,255,0.85)", amp: 0.4, overshoot: 1.0, seed: 445 });
       }
       return;
     }
