@@ -1,8 +1,8 @@
 # REPO_BUNDLE — battery1persen-studio
 
-- **Versi Bundle:** `v20-32fe471`
-- **Diperbarui:** `2026-12-12 10:19:29 WIB`
-- **Perubahan:** feat: align GitHub Actions & Telegram Format 2A with error button (A1+B1+C2)
+- **Versi Bundle:** `v21-1acf9ce`
+- **Diperbarui:** `2026-12-12 10:24:47 WIB`
+- **Perubahan:** fix(props): upgrade smart prop geometry, contrast, and zoom-safe positioning (v2)
 - **Raw URL:** https://raw.githubusercontent.com/jadikancerita/battery1persen-studio/state/REPO_BUNDLE.md
 
 ---
@@ -2048,10 +2048,12 @@ MB.drawSubtitle = (ctx, activeCue, words, tAudio, subtitleMode) => {
           ctx.lineWidth = Number(sh.width || sh.lineWidth || 2.6);
           ctx.stroke();
         } else if (kind === "line") {
-          const x1 = ref.x + Number(sh.x1 ?? offX);
-          const y1 = ref.y + Number(sh.y1 ?? offY) + bobY;
-          const x2 = ref.x + Number(sh.x2 ?? sh.dx2 ?? (offX + 30));
-          const y2 = ref.y + Number(sh.y2 ?? sh.dy2 ?? offY) + bobY;
+          const clampX = v => Math.max(24, Math.min(446, v));
+          const clampY = v => Math.max(282, Math.min(740, v));
+          const x1 = clampX(ref.x + Number(sh.x1 ?? offX));
+          const y1 = clampY(ref.y + Number(sh.y1 ?? offY) + bobY);
+          const x2 = clampX(ref.x + Number(sh.x2 ?? sh.dx2 ?? (offX + 30)));
+          const y2 = clampY(ref.y + Number(sh.y2 ?? sh.dy2 ?? offY) + bobY);
           MB.drawCleanInkLine(ctx, x1, y1, x2, y2, {
             width: Number(sh.width || sh.lineWidth || 3.0),
             color: sh.stroke || "#1d1b19",
@@ -2176,81 +2178,90 @@ def load_reusable_custom_assets(custom_arg: str = "", outdir: str = "") -> dict:
 
 
 def compose_smart_prop_shapes(prop_name: str) -> list[dict]:
-    """Susun komposisi bentuk vektor hand-drawn 2.5D otomatis untuk prop baru."""
+    """Susun komposisi vektor hand-drawn 2.5D kontras tinggi & aman zoom untuk prop baru (v2)."""
     name = re.sub(r"[^a-z0-9_]", "_", str(prop_name or "").strip().lower()).strip("_")
     if not name or name == "none":
         return []
 
     if any(k in name for k in ("meja", "desk", "table", "bangku")):
         return [
-            {"type": "rect", "anchor": "ground", "x": -115, "y": -54, "w": 230, "h": 14, "r": 5, "fill": "#e9c89b", "width": 3.2},
-            {"type": "line", "anchor": "ground", "x1": -92, "y1": -40, "x2": -92, "y2": 0, "width": 3.4},
-            {"type": "line", "anchor": "ground", "x1": 92, "y1": -40, "x2": 92, "y2": 0, "width": 3.4},
-            {"type": "rect", "anchor": "ground", "x": -52, "y": -64, "w": 46, "h": 10, "r": 3, "fill": "#fffdf6", "width": 2.4},
+            {"type": "rect", "composer": "v2", "anchor": "body", "x": -118, "y": 48, "w": 236, "h": 18, "r": 6, "fill": "#d99b66", "width": 3.6},
+            {"type": "rect", "anchor": "body", "x": -114, "y": 62, "w": 228, "h": 8, "r": 3, "fill": "#b87a46", "width": 2.2},
+            {"type": "rect", "anchor": "body", "x": -98, "y": 66, "w": 12, "h": 88, "r": 4, "fill": "#a86b3c", "width": 3.0},
+            {"type": "rect", "anchor": "body", "x": 86, "y": 66, "w": 12, "h": 88, "r": 4, "fill": "#a86b3c", "width": 3.0},
+            {"type": "rect", "anchor": "body", "x": -64, "y": 34, "w": 54, "h": 14, "r": 4, "fill": "#fffdf6", "width": 2.6},
+            {"type": "line", "anchor": "body", "x1": 12, "y1": 42, "x2": 58, "y2": 36, "stroke": "#e67e22", "width": 3.2},
         ]
 
     if any(k in name for k in ("papan", "board", "tulis", "whiteboard", "blackboard")):
         return [
-            {"type": "rect", "anchor": "stage", "x": 52, "y": 310, "w": 152, "h": 92, "r": 8, "fill": "#f4f8f2", "width": 3.4},
-            {"type": "line", "anchor": "stage", "x1": 70, "y1": 338, "x2": 168, "y2": 338, "width": 2.2},
-            {"type": "line", "anchor": "stage", "x1": 70, "y1": 360, "x2": 146, "y2": 360, "width": 2.2},
-            {"type": "line", "anchor": "stage", "x1": 84, "y1": 402, "x2": 72, "y2": 438, "width": 3.0},
-            {"type": "line", "anchor": "stage", "x1": 172, "y1": 402, "x2": 184, "y2": 438, "width": 3.0},
+            {"type": "rect", "composer": "v2", "anchor": "body", "x": -158, "y": -146, "w": 116, "h": 96, "r": 8, "fill": "#b97a45", "width": 3.4},
+            {"type": "rect", "anchor": "body", "x": -150, "y": -138, "w": 100, "h": 80, "r": 5, "fill": "#2e5a44", "width": 2.6},
+            {"type": "line", "anchor": "body", "x1": -138, "y1": -116, "x2": -66, "y2": -116, "stroke": "#fffdf6", "width": 2.4},
+            {"type": "line", "anchor": "body", "x1": -138, "y1": -98, "x2": -82, "y2": -98, "stroke": "#fffdf6", "width": 2.4},
+            {"type": "line", "anchor": "body", "x1": -138, "y1": -80, "x2": -74, "y2": -80, "stroke": "#fffdf6", "width": 2.4},
+            {"type": "rect", "anchor": "body", "x": -124, "y": -50, "w": 48, "h": 8, "r": 3, "fill": "#fffdf6", "width": 2.2},
         ]
 
     if any(k in name for k in ("wastafel", "sink", "keran", "kran", "toilet", "kamar_mandi")):
         return [
-            {"type": "rect", "anchor": "stage", "x": 54, "y": 462, "w": 112, "h": 34, "r": 10, "fill": "#fffdf6", "width": 3.2},
-            {"type": "line", "anchor": "stage", "x1": 86, "y1": 462, "x2": 86, "y2": 432, "width": 3.2},
-            {"type": "line", "anchor": "stage", "x1": 86, "y1": 432, "x2": 114, "y2": 432, "width": 3.2},
-            {"type": "line", "anchor": "stage", "x1": 114, "y1": 432, "x2": 114, "y2": 444, "width": 2.8},
-            {"type": "circle", "anchor": "stage", "x": 114, "y": 454, "r": 4, "fill": "#d6eaf8", "width": 2.0},
+            {"type": "rect", "composer": "v2", "anchor": "body", "x": -146, "y": -122, "w": 68, "h": 74, "r": 10, "fill": "#d6eaf8", "width": 3.2},
+            {"type": "line", "anchor": "body", "x1": -132, "y1": -104, "x2": -108, "y2": -74, "stroke": "#ffffff", "width": 2.4},
+            {"type": "line", "anchor": "body", "x1": -112, "y1": -10, "x2": -112, "y2": -42, "width": 3.6},
+            {"type": "line", "anchor": "body", "x1": -112, "y1": -42, "x2": -94, "y2": -42, "width": 3.6},
+            {"type": "line", "anchor": "body", "x1": -94, "y1": -42, "x2": -94, "y2": -30, "width": 3.0},
+            {"type": "circle", "anchor": "body", "x": -94, "y": -18, "r": 5, "fill": "#5dade2", "width": 2.2},
+            {"type": "rect", "anchor": "body", "x": -154, "y": -10, "w": 84, "h": 30, "r": 10, "fill": "#fffdf6", "width": 3.4},
+            {"type": "rect", "anchor": "body", "x": -120, "y": 20, "w": 16, "h": 32, "r": 4, "fill": "#bdc3c7", "width": 2.6},
         ]
 
     if any(k in name for k in ("mikrofon", "mic", "panggung", "stage", "pidato")):
         return [
-            {"type": "circle", "anchor": "body", "x": 96, "y": -44, "r": 14, "fill": "#d5d8dc", "width": 3.0},
-            {"type": "rect", "anchor": "body", "x": 91, "y": -30, "w": 10, "h": 32, "r": 4, "fill": "#2b2d38", "width": 2.6},
-            {"type": "line", "anchor": "body", "x1": 96, "y1": 2, "x2": 96, "y2": 132, "width": 3.2},
-            {"type": "line", "anchor": "body", "x1": 74, "y1": 132, "x2": 118, "y2": 132, "width": 3.2},
-            {"type": "line", "anchor": "body", "x1": 118, "y1": -52, "x2": 130, "y2": -60, "width": 2.2},
-            {"type": "line", "anchor": "body", "x1": 120, "y1": -38, "x2": 134, "y2": -38, "width": 2.2},
+            {"type": "circle", "composer": "v2", "anchor": "body", "x": 74, "y": -44, "r": 17, "fill": "#aeb6bf", "width": 3.2},
+            {"type": "line", "anchor": "body", "x1": 60, "y1": -44, "x2": 88, "y2": -44, "width": 2.4},
+            {"type": "rect", "anchor": "body", "x": 68, "y": -28, "w": 12, "h": 34, "r": 5, "fill": "#2c3e50", "width": 2.8},
+            {"type": "line", "anchor": "body", "x1": 74, "y1": 6, "x2": 74, "y2": 134, "width": 3.6},
+            {"type": "line", "anchor": "body", "x1": 48, "y1": 134, "x2": 100, "y2": 134, "width": 3.6},
+            {"type": "line", "anchor": "body", "x1": 98, "y1": -54, "x2": 112, "y2": -62, "stroke": "#e67e22", "width": 2.6},
+            {"type": "line", "anchor": "body", "x1": 100, "y1": -42, "x2": 116, "y2": -42, "stroke": "#e67e22", "width": 2.6},
+            {"type": "line", "anchor": "body", "x1": 98, "y1": -30, "x2": 112, "y2": -22, "stroke": "#e67e22", "width": 2.6},
         ]
 
     if any(k in name for k in ("tas", "ransel", "bag", "koper")):
         return [
-            {"type": "rect", "anchor": "body", "x": 86, "y": -18, "w": 46, "h": 54, "r": 12, "fill": "#d98880", "width": 3.2},
-            {"type": "rect", "anchor": "body", "x": 92, "y": -14, "w": 34, "h": 20, "r": 7, "fill": "#e6b0aa", "width": 2.4},
-            {"type": "line", "anchor": "body", "x1": 98, "y1": -26, "x2": 120, "y2": -26, "width": 3.0},
-            {"type": "rect", "anchor": "body", "x": 97, "y": 14, "w": 24, "h": 14, "r": 4, "fill": "#fffdf6", "width": 2.2},
+            {"type": "rect", "composer": "v2", "anchor": "body", "x": 82, "y": -44, "w": 22, "h": 12, "r": 5, "fill": "#922b21", "width": 2.8},
+            {"type": "rect", "anchor": "body", "x": 64, "y": -34, "w": 58, "h": 74, "r": 14, "fill": "#e74c3c", "width": 3.4},
+            {"type": "rect", "anchor": "body", "x": 66, "y": -32, "w": 54, "h": 28, "r": 10, "fill": "#c0392b", "width": 2.8},
+            {"type": "rect", "anchor": "body", "x": 74, "y": 6, "w": 38, "h": 24, "r": 6, "fill": "#fadbd8", "width": 2.6},
+            {"type": "rect", "anchor": "body", "x": 88, "y": -8, "w": 10, "h": 14, "r": 3, "fill": "#f9e79f", "width": 2.2},
         ]
 
     if any(k in name for k in ("buku", "catatan", "kertas", "surat", "ujian", "rapor")):
         return [
-            {"type": "rect", "anchor": "body", "x": 86, "y": -26, "w": 44, "h": 56, "r": 6, "fill": "#fffdf6", "width": 3.0},
-            {"type": "line", "anchor": "body", "x1": 94, "y1": -12, "x2": 122, "y2": -12, "width": 2.2},
-            {"type": "line", "anchor": "body", "x1": 94, "y1": 0, "x2": 122, "y2": 0, "width": 2.2},
-            {"type": "line", "anchor": "body", "x1": 94, "y1": 12, "x2": 114, "y2": 12, "width": 2.2},
+            {"type": "rect", "composer": "v2", "anchor": "body", "x": 68, "y": -32, "w": 50, "h": 64, "r": 6, "fill": "#fffdf6", "width": 3.2},
+            {"type": "line", "anchor": "body", "x1": 78, "y1": -16, "x2": 108, "y2": -16, "width": 2.4},
+            {"type": "line", "anchor": "body", "x1": 78, "y1": -2, "x2": 108, "y2": -2, "width": 2.4},
+            {"type": "line", "anchor": "body", "x1": 78, "y1": 12, "x2": 100, "y2": 12, "width": 2.4},
         ]
 
     if any(k in name for k in ("makan", "piring", "mangkok", "mie", "nasi", "sarapan", "kopi", "gelas", "minum")):
         return [
-            {"type": "rect", "anchor": "body", "x": 84, "y": 4, "w": 48, "h": 22, "r": 9, "fill": "#fffdf6", "width": 3.0},
-            {"type": "line", "anchor": "body", "x1": 96, "y1": -6, "x2": 94, "y2": -20, "width": 2.2},
-            {"type": "line", "anchor": "body", "x1": 112, "y1": -6, "x2": 114, "y2": -20, "width": 2.2},
+            {"type": "rect", "composer": "v2", "anchor": "body", "x": 68, "y": 2, "w": 54, "h": 26, "r": 10, "fill": "#fffdf6", "width": 3.2},
+            {"type": "line", "anchor": "body", "x1": 82, "y1": -8, "x2": 80, "y2": -24, "stroke": "#95a5a6", "width": 2.4},
+            {"type": "line", "anchor": "body", "x1": 102, "y1": -8, "x2": 104, "y2": -24, "stroke": "#95a5a6", "width": 2.4},
         ]
 
     if any(k in name for k in ("pintu", "jendela", "lemari", "kasur", "tempat_tidur")):
         return [
-            {"type": "rect", "anchor": "stage", "x": 54, "y": 324, "w": 88, "h": 168, "r": 8, "fill": "#f5eef8", "width": 3.2},
-            {"type": "circle", "anchor": "stage", "x": 126, "y": 412, "r": 5, "fill": "#f9e79f", "width": 2.2},
+            {"type": "rect", "composer": "v2", "anchor": "body", "x": -156, "y": -140, "w": 76, "h": 148, "r": 8, "fill": "#ebdef0", "width": 3.2},
+            {"type": "circle", "anchor": "body", "x": -92, "y": -64, "r": 6, "fill": "#f4d03f", "width": 2.4},
         ]
 
     label = name.replace("_", " ")[:16]
-    box_w = max(84, min(148, len(label) * 9 + 24))
+    box_w = max(92, min(148, len(label) * 9 + 26))
     return [
-        {"type": "rect", "anchor": "body", "x": 78, "y": -54, "w": box_w, "h": 34, "r": 10, "fill": "rgba(255,253,246,0.94)", "width": 2.8},
-        {"type": "text", "anchor": "body", "x": 78 + box_w // 2, "y": -37, "text": label, "fill": "#1d1b19"},
+        {"type": "rect", "composer": "v2", "anchor": "body", "x": 64, "y": -64, "w": box_w, "h": 38, "r": 10, "fill": "#fffdf6", "width": 3.0},
+        {"type": "text", "anchor": "body", "x": 64 + box_w // 2, "y": -45, "text": label, "fill": "#1d1b19"},
     ]
 
 
@@ -2290,9 +2301,18 @@ def sync_extensible_tags_to_custom_assets(script_text: str, custom_arg: str = ""
         data.setdefault(sec, {})
         for found in re.findall(pat, script_text or "", flags=re.I):
             key = found.lower()
-            if key not in base_keys and key not in data[sec]:
-                data[sec][key] = compose_smart_prop_shapes(key) if sec == "props" else default_def
-                changed = True
+            if key not in base_keys:
+                cur_val = data[sec].get(key)
+                needs_upgrade = (
+                    sec == "props"
+                    and isinstance(cur_val, list)
+                    and len(cur_val) > 0
+                    and isinstance(cur_val[0], dict)
+                    and cur_val[0].get("composer") != "v2"
+                )
+                if key not in data[sec] or needs_upgrade:
+                    data[sec][key] = compose_smart_prop_shapes(key) if sec == "props" else default_def
+                    changed = True
 
     if changed:
         cpath.parent.mkdir(parents=True, exist_ok=True)
