@@ -1,8 +1,8 @@
 # REPO_BUNDLE — battery1persen-studio
 
-- **Versi Bundle:** `v21-1acf9ce`
-- **Diperbarui:** `2026-12-12 10:24:47 WIB`
-- **Perubahan:** fix(props): upgrade smart prop geometry, contrast, and zoom-safe positioning (v2)
+- **Versi Bundle:** `v22-87ed177`
+- **Diperbarui:** `2026-12-12 10:33:21 WIB`
+- **Perubahan:** release(ep021): prepare stage 7 full render & TikTok checklist (Opsi 7A)
 - **Raw URL:** https://raw.githubusercontent.com/jadikancerita/battery1persen-studio/state/REPO_BUNDLE.md
 
 ---
@@ -521,6 +521,29 @@ VOICE CHARACTER: Riko — pria Indonesia awal 20-an, santai, deadpan ringan, sem
 - [ ] Rasio suka terhadap tayangan (like-to-view ratio)
 - [ ] Komentar & interaksi penonton
 - [ ] Pertambahan pengikut baru dari video ini
+
+```
+
+## episodes/ep021/tiktok_checklist.md
+
+```
+# Checklist Rilis & Validasi Final — Episode #021
+
+- **Judul Episode:** Segmen 4 — Masalah Baru
+- **Durasi VO:** 62.48 detik
+- **Target Spesifikasi Output:** MP4 H.264 (`1080x1920`, `30 fps`, `CRF 16`, audio AAC + BGM/SFX bed)
+- **Mode Subtitle:** `clean_srt` (maks. 2 baris × 3 kata per layar, sinkron timestamp kata)
+
+## 1. Validasi Pra-Unggah (Setelah File `battery1persen_ep021.mp4` Diterima di Telegram)
+- [ ] Resolusi vertikal `1080x1920` penuh tanpa *black bar* samping/atas-bawah.
+- [ ] Seluruh properti pintar (`custom_assets.json`) muncul proporsional dan tidak terpotong batas aman 9:16.
+- [ ] Subtitle tidak menabrak UI bawah TikTok (judul/deskripsi) maupun ikon kanan (like/komen/share).
+- [ ] Keseimbangan volume VO Riko jernih di atas BGM & SFX.
+
+## 2. Langkah Pemicu Render Full (Opsi 7A)
+1. Buka Bot Telegram **battery1persen**.
+2. Tekan tombol **✅ Setuju · Render Full** pada pesan Preview Ep. #021 (atau tekan **📋 Cek Episode** → **🚀 Full Ep. #021**).
+3. Tunggu notifikasi `✅ Ep. #021 · Render Full — Selesai` dan unduh file MP4 finalnya.
 
 ```
 
@@ -5891,52 +5914,47 @@ echo "[OK] Tahap 6 selesai: seluruh validasi preflight & artefak Preview Episode
 
 ```
 #!/usr/bin/env bash
-set -Eeuo pipefail
+set -euo pipefail
 
-echo "=== [7A] Validasi Preflight & Kesiapan Produksi Full ==="
-bash scripts/preflight.sh
-node --check worker.js
+EP="${1:-021}"
+EP_PAD=$(printf "%03d" "$((10#$EP))")
 
-echo "=== [7B] Audit Status Episode 020 di Branch state ==="
+echo "=== [7A] Audit Status Ep. #${EP_PAD} di Branch state ==="
 git fetch origin state
-STATUS_JSON=$(git show origin/state:episodes/ep020/status.json 2>/dev/null || echo "")
+STATUS_JSON=$(git show "origin/state:episodes/ep${EP_PAD}/status.json" 2>/dev/null || echo "")
 if [ -z "$STATUS_JSON" ]; then
-  echo "[ERR] episodes/ep020/status.json tidak ditemukan di branch state." >&2
+  echo "[ERR] episodes/ep${EP_PAD}/status.json tidak ditemukan di branch state." >&2
   exit 1
 fi
-echo "[INFO] Status Ep. 020 saat ini: $STATUS_JSON"
+echo "[OK] Status Ep. #${EP_PAD} (state): ${STATUS_JSON}"
 
-echo "=== [7C] Susun Checklist Validasi Kualitas & TikTok (episodes/ep020/tiktok_checklist.md) ==="
-mkdir -p episodes/ep020
-cat << 'CHECK_EOF' > episodes/ep020/tiktok_checklist.md
-# Checklist Render Final Full & Validasi TikTok — Episode 020 (Dadah Salah Alamat)
+META_JSON=$(git show "origin/state:episodes/ep${EP_PAD}/meta.json" 2>/dev/null || echo "{}")
+TITLE=$(python3 -c 'import json, sys; d=json.loads(sys.argv[1]); print(d.get("episodeTitle", "Episode " + sys.argv[2]))' "$META_JSON" "$EP_PAD")
+DUR=$(python3 -c 'import json, sys; d=json.loads(sys.argv[1]); print(d.get("voDurationSec", "-"))' "$META_JSON")
 
-## 1. Spesifikasi Render Final Full
-- Resolusi: 1080x1920 (9:16 vertikal)
-- Frame rate: 30 fps
-- Audio & Subtitle: VO Riko + BGM/SFX ducking, subtitle `word_pill` (huruf kecil, tanpa tanda baca, maks 2 baris x 3 kata)
-- Mode pemicu: Tombol **Setujui & Render Full** di Bot Telegram atau GitHub Actions `produce-episode.yml` (`episode: "020"`, `mode: "full"`)
+echo "=== [7B] Buat Checklist Rilis & Validasi TikTok Ep. #${EP_PAD} ==="
+mkdir -p "episodes/ep${EP_PAD}"
+cat << MD_EOF > "episodes/ep${EP_PAD}/tiktok_checklist.md"
+# Checklist Rilis & Validasi Final — Episode #${EP_PAD}
 
-## 2. Pemeriksaan Pra-Unggah
-- [ ] Video `battery1persen_ep020.mp4` diterima di Bot Telegram dan berstatus selesai
-- [ ] Durasi total video berada di rentang 18-28 detik (atau sesuai rekaman VO final yang disetujui)
-- [ ] Detik pertama langsung membuka aksi lambaian tanpa jeda kosong
-- [ ] Gerakan tangan (`wave_hand`, `freeze_up`, `touch_helmet`, `hold_phone`, `sprawl_limp`) dan helm (`parkiran_helm`) terpasang presisi
-- [ ] Highlight kuning (`word_pill`) selaras dengan pengucapan kata VO
+- **Judul Episode:** ${TITLE}
+- **Durasi VO:** ${DUR} detik
+- **Target Spesifikasi Output:** MP4 H.264 (\`1080x1920\`, \`30 fps\`, \`CRF 16\`, audio AAC + BGM/SFX bed)
+- **Mode Subtitle:** \`clean_srt\` (maks. 2 baris × 3 kata per layar, sinkron timestamp kata)
 
-## 3. Validasi Metrik TikTok Pasca-Unggah
-- [ ] Retensi 3 detik pertama (hook rate)
-- [ ] Rata-rata waktu tonton (average watch time)
-- [ ] Tingkat penyelesaian video (completion rate)
-- [ ] Rasio suka terhadap tayangan (like-to-view ratio)
-- [ ] Komentar & interaksi penonton
-- [ ] Pertambahan pengikut baru dari video ini
-CHECK_EOF
-echo "[OK] Checklist ditulis ke episodes/ep020/tiktok_checklist.md"
+## 1. Validasi Pra-Unggah (Setelah File \`battery1persen_ep${EP_PAD}.mp4\` Diterima di Telegram)
+- [ ] Resolusi vertikal \`1080x1920\` penuh tanpa *black bar* samping/atas-bawah.
+- [ ] Seluruh properti pintar (\`custom_assets.json\`) muncul proporsional dan tidak terpotong batas aman 9:16.
+- [ ] Subtitle tidak menabrak UI bawah TikTok (judul/deskripsi) maupun ikon kanan (like/komen/share).
+- [ ] Keseimbangan volume VO Riko jernih di atas BGM & SFX.
 
-echo "=== [7D] Langkah Pemicu Render Final Full (1080x1920 30fps) ==="
-echo "[OK] Tahap 7 siap: silakan tekan tombol 'Setujui & Render Full' pada pesan Preview Ep. #020 di Bot Telegram"
-echo "     (atau jalankan workflow 'Produce Episode' dengan episode=020 dan mode=full)."
+## 2. Langkah Pemicu Render Full (Opsi 7A)
+1. Buka Bot Telegram **battery1persen**.
+2. Tekan tombol **✅ Setuju · Render Full** pada pesan Preview Ep. #${EP_PAD} (atau tekan **📋 Cek Episode** → **🚀 Full Ep. #${EP_PAD}**).
+3. Tunggu notifikasi \`✅ Ep. #${EP_PAD} · Render Full — Selesai\` dan unduh file MP4 finalnya.
+MD_EOF
+
+echo "[OK] Checklist tersimpan di episodes/ep${EP_PAD}/tiktok_checklist.md"
 
 ```
 
