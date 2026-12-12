@@ -1,8 +1,8 @@
 # REPO_BUNDLE — battery1persen-studio
 
-- **Versi Bundle:** `v18-072a734`
-- **Diperbarui:** `2026-12-12 08:44:56 WIB`
-- **Perubahan:** release(ep020): finalize full render stage and TikTok validation checklist (Tahap 7)
+- **Versi Bundle:** `v19-674a3ba`
+- **Diperbarui:** `2026-12-12 09:57:57 WIB`
+- **Perubahan:** feat(props): add smart compositional vector builder for dynamic props
 - **Raw URL:** https://raw.githubusercontent.com/jadikancerita/battery1persen-studio/state/REPO_BUNDLE.md
 
 ---
@@ -2020,40 +2020,50 @@ MB.drawSubtitle = (ctx, activeCue, words, tAudio, subtitleMode) => {
       customShapes.forEach((sh, idx) => {
         const ref = anchors?.[sh.anchor || "body"] || body;
         const bobY = sh.floatAmp ? Math.sin(t * (sh.floatFreq || 2.2) + idx) * sh.floatAmp : 0;
-        const cw = Math.min(Number(sh.w || 40), 420), ch = Math.min(Number(sh.h || 30), 456);
-        const ox = Math.max(24, Math.min(446 - cw, ref.x + Number(sh.dx || 0)));
-        const oy = Math.max(282, Math.min(740 - ch, ref.y + Number(sh.dy || 0) + bobY));
-        ctx.save();
-        if (sh.fill) ctx.fillStyle = sh.fill;
-        if (sh.stroke) {
-          ctx.strokeStyle = sh.stroke;
-          ctx.lineWidth = Number(sh.lineWidth || 2.8);
-        }
+        const offX = Number(sh.x ?? sh.dx ?? 0);
+        const offY = Number(sh.y ?? sh.dy ?? 0);
+        const rawX = ref.x + offX;
+        const rawY = ref.y + offY + bobY;
         const kind = sh.type || "rect";
+        ctx.save();
         if (kind === "rect") {
-          ctx.beginPath();
-          ctx.roundRect(ox, oy, Number(sh.w || 40), Number(sh.h || 30), Number(sh.r || 8));
-          if (sh.fill) ctx.fill();
-          if (sh.stroke) ctx.stroke();
+          const b = clampBox(rawX, rawY, Number(sh.w || 40), Number(sh.h || 30));
+          MB.strokeCleanPoly(ctx, MB.getCleanRoundedPts(b.x, b.y, b.w, b.h, Number(sh.r || 8), 210 + idx + boil, 0.85), {
+            width: Number(sh.width || sh.lineWidth || 2.8),
+            color: sh.stroke || "#1d1b19",
+            fill: sh.fill || null,
+            overshoot: 2.2
+          });
         } else if (kind === "circle") {
+          const r = Number(sh.r || 14);
+          const cx0 = Math.max(24 + r, Math.min(446 - r, rawX));
+          const cy0 = Math.max(282 + r, Math.min(740 - r, rawY));
           ctx.beginPath();
-          ctx.arc(ox, oy, Number(sh.r || 16), 0, Math.PI * 2);
-          if (sh.fill) ctx.fill();
-          if (sh.stroke) ctx.stroke();
+          ctx.arc(cx0, cy0, r, 0, Math.PI * 2);
+          if (sh.fill) { ctx.fillStyle = sh.fill; ctx.fill(); }
+          ctx.strokeStyle = sh.stroke || "#1d1b19";
+          ctx.lineWidth = Number(sh.width || sh.lineWidth || 2.6);
+          ctx.stroke();
         } else if (kind === "line") {
-          MB.drawCleanInkLine(ctx, ox, oy, ref.x + Number(sh.dx2 ?? (Number(sh.dx || 0) + 30)), ref.y + Number(sh.dy2 ?? sh.dy ?? 0) + bobY, {
-            width: Number(sh.lineWidth || 3.0),
+          const x1 = ref.x + Number(sh.x1 ?? offX);
+          const y1 = ref.y + Number(sh.y1 ?? offY) + bobY;
+          const x2 = ref.x + Number(sh.x2 ?? sh.dx2 ?? (offX + 30));
+          const y2 = ref.y + Number(sh.y2 ?? sh.dy2 ?? offY) + bobY;
+          MB.drawCleanInkLine(ctx, x1, y1, x2, y2, {
+            width: Number(sh.width || sh.lineWidth || 3.0),
             color: sh.stroke || "#1d1b19",
             amp: 0.75,
             overshoot: 2.0,
             seed: 200 + idx
           });
         } else if (kind === "text" && sh.text) {
+          const tx = Math.max(48, Math.min(422, rawX));
+          const ty = Math.max(296, Math.min(726, rawY));
           ctx.font = sh.font || 'bold 16px "Patrick Hand", cursive';
           ctx.fillStyle = sh.fill || "#1d1b19";
           ctx.textAlign = "center";
           ctx.textBaseline = "middle";
-          ctx.fillText(String(sh.text), ox, oy);
+          ctx.fillText(String(sh.text), tx, ty);
         }
         ctx.restore();
       });
@@ -2162,6 +2172,85 @@ def load_reusable_custom_assets(custom_arg: str = "", outdir: str = "") -> dict:
     return data
 
 
+def compose_smart_prop_shapes(prop_name: str) -> list[dict]:
+    """Susun komposisi bentuk vektor hand-drawn 2.5D otomatis untuk prop baru."""
+    name = re.sub(r"[^a-z0-9_]", "_", str(prop_name or "").strip().lower()).strip("_")
+    if not name or name == "none":
+        return []
+
+    if any(k in name for k in ("meja", "desk", "table", "bangku")):
+        return [
+            {"type": "rect", "anchor": "ground", "x": -115, "y": -54, "w": 230, "h": 14, "r": 5, "fill": "#e9c89b", "width": 3.2},
+            {"type": "line", "anchor": "ground", "x1": -92, "y1": -40, "x2": -92, "y2": 0, "width": 3.4},
+            {"type": "line", "anchor": "ground", "x1": 92, "y1": -40, "x2": 92, "y2": 0, "width": 3.4},
+            {"type": "rect", "anchor": "ground", "x": -52, "y": -64, "w": 46, "h": 10, "r": 3, "fill": "#fffdf6", "width": 2.4},
+        ]
+
+    if any(k in name for k in ("papan", "board", "tulis", "whiteboard", "blackboard")):
+        return [
+            {"type": "rect", "anchor": "stage", "x": 52, "y": 310, "w": 152, "h": 92, "r": 8, "fill": "#f4f8f2", "width": 3.4},
+            {"type": "line", "anchor": "stage", "x1": 70, "y1": 338, "x2": 168, "y2": 338, "width": 2.2},
+            {"type": "line", "anchor": "stage", "x1": 70, "y1": 360, "x2": 146, "y2": 360, "width": 2.2},
+            {"type": "line", "anchor": "stage", "x1": 84, "y1": 402, "x2": 72, "y2": 438, "width": 3.0},
+            {"type": "line", "anchor": "stage", "x1": 172, "y1": 402, "x2": 184, "y2": 438, "width": 3.0},
+        ]
+
+    if any(k in name for k in ("wastafel", "sink", "keran", "kran", "toilet", "kamar_mandi")):
+        return [
+            {"type": "rect", "anchor": "stage", "x": 54, "y": 462, "w": 112, "h": 34, "r": 10, "fill": "#fffdf6", "width": 3.2},
+            {"type": "line", "anchor": "stage", "x1": 86, "y1": 462, "x2": 86, "y2": 432, "width": 3.2},
+            {"type": "line", "anchor": "stage", "x1": 86, "y1": 432, "x2": 114, "y2": 432, "width": 3.2},
+            {"type": "line", "anchor": "stage", "x1": 114, "y1": 432, "x2": 114, "y2": 444, "width": 2.8},
+            {"type": "circle", "anchor": "stage", "x": 114, "y": 454, "r": 4, "fill": "#d6eaf8", "width": 2.0},
+        ]
+
+    if any(k in name for k in ("mikrofon", "mic", "panggung", "stage", "pidato")):
+        return [
+            {"type": "circle", "anchor": "body", "x": 96, "y": -44, "r": 14, "fill": "#d5d8dc", "width": 3.0},
+            {"type": "rect", "anchor": "body", "x": 91, "y": -30, "w": 10, "h": 32, "r": 4, "fill": "#2b2d38", "width": 2.6},
+            {"type": "line", "anchor": "body", "x1": 96, "y1": 2, "x2": 96, "y2": 132, "width": 3.2},
+            {"type": "line", "anchor": "body", "x1": 74, "y1": 132, "x2": 118, "y2": 132, "width": 3.2},
+            {"type": "line", "anchor": "body", "x1": 118, "y1": -52, "x2": 130, "y2": -60, "width": 2.2},
+            {"type": "line", "anchor": "body", "x1": 120, "y1": -38, "x2": 134, "y2": -38, "width": 2.2},
+        ]
+
+    if any(k in name for k in ("tas", "ransel", "bag", "koper")):
+        return [
+            {"type": "rect", "anchor": "body", "x": 86, "y": -18, "w": 46, "h": 54, "r": 12, "fill": "#d98880", "width": 3.2},
+            {"type": "rect", "anchor": "body", "x": 92, "y": -14, "w": 34, "h": 20, "r": 7, "fill": "#e6b0aa", "width": 2.4},
+            {"type": "line", "anchor": "body", "x1": 98, "y1": -26, "x2": 120, "y2": -26, "width": 3.0},
+            {"type": "rect", "anchor": "body", "x": 97, "y": 14, "w": 24, "h": 14, "r": 4, "fill": "#fffdf6", "width": 2.2},
+        ]
+
+    if any(k in name for k in ("buku", "catatan", "kertas", "surat", "ujian", "rapor")):
+        return [
+            {"type": "rect", "anchor": "body", "x": 86, "y": -26, "w": 44, "h": 56, "r": 6, "fill": "#fffdf6", "width": 3.0},
+            {"type": "line", "anchor": "body", "x1": 94, "y1": -12, "x2": 122, "y2": -12, "width": 2.2},
+            {"type": "line", "anchor": "body", "x1": 94, "y1": 0, "x2": 122, "y2": 0, "width": 2.2},
+            {"type": "line", "anchor": "body", "x1": 94, "y1": 12, "x2": 114, "y2": 12, "width": 2.2},
+        ]
+
+    if any(k in name for k in ("makan", "piring", "mangkok", "mie", "nasi", "sarapan", "kopi", "gelas", "minum")):
+        return [
+            {"type": "rect", "anchor": "body", "x": 84, "y": 4, "w": 48, "h": 22, "r": 9, "fill": "#fffdf6", "width": 3.0},
+            {"type": "line", "anchor": "body", "x1": 96, "y1": -6, "x2": 94, "y2": -20, "width": 2.2},
+            {"type": "line", "anchor": "body", "x1": 112, "y1": -6, "x2": 114, "y2": -20, "width": 2.2},
+        ]
+
+    if any(k in name for k in ("pintu", "jendela", "lemari", "kasur", "tempat_tidur")):
+        return [
+            {"type": "rect", "anchor": "stage", "x": 54, "y": 324, "w": 88, "h": 168, "r": 8, "fill": "#f5eef8", "width": 3.2},
+            {"type": "circle", "anchor": "stage", "x": 126, "y": 412, "r": 5, "fill": "#f9e79f", "width": 2.2},
+        ]
+
+    label = name.replace("_", " ")[:16]
+    box_w = max(84, min(148, len(label) * 9 + 24))
+    return [
+        {"type": "rect", "anchor": "body", "x": 78, "y": -54, "w": box_w, "h": 34, "r": 10, "fill": "rgba(255,253,246,0.94)", "width": 2.8},
+        {"type": "text", "anchor": "body", "x": 78 + box_w // 2, "y": -37, "text": label, "fill": "#1d1b19"},
+    ]
+
+
 def sync_extensible_tags_to_custom_assets(script_text: str, custom_arg: str = "", outdir: str = "", raw_llm_text: str = "") -> None:
     cpath = _resolve_custom_assets_path(custom_arg, outdir)
     data = load_reusable_custom_assets(custom_arg, outdir)
@@ -2199,7 +2288,7 @@ def sync_extensible_tags_to_custom_assets(script_text: str, custom_arg: str = ""
         for found in re.findall(pat, script_text or "", flags=re.I):
             key = found.lower()
             if key not in base_keys and key not in data[sec]:
-                data[sec][key] = default_def
+                data[sec][key] = compose_smart_prop_shapes(key) if sec == "props" else default_def
                 changed = True
 
     if changed:
