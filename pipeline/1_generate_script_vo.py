@@ -179,6 +179,42 @@ def compose_smart_prop_shapes(prop_name: str) -> list[dict]:
     ]
 
 
+
+def enforce_unique_permanent_props(script_text: str, outdir: str = "") -> str:
+    import pathlib as _pathlib, random as _rnd
+    lib_p = _pathlib.Path("master-base/assets_library.json")
+    if not lib_p.is_file():
+        return script_text
+    reg_d = json.loads(lib_p.read_text(encoding="utf-8"))
+    grp_d = reg_d.get("propGroups") or {}
+    core = list(grp_d.get("core_90") or [])
+    extra = list(grp_d.get("extra_10") or [])
+    if not core:
+        return script_text
+    used_prev = set()
+    for base_dir in (_pathlib.Path("episodes"), _pathlib.Path("workspace/episodes")):
+        if base_dir.is_dir():
+            for sc in sorted(base_dir.glob("ep*/script.md"))[-3:]:
+                if outdir and _pathlib.Path(outdir).resolve() == sc.parent.resolve():
+                    continue
+                for m in re.findall(r"\[PROP:\s*([^\]]+)\]", sc.read_text(encoding="utf-8", errors="ignore"), flags=re.I):
+                    for part in re.split(r"[,+|]", m):
+                        used_prev.add(part.split("@")[0].strip().lower())
+    pool_c = [x for x in core if x not in used_prev] or list(core)
+    pool_e = [x for x in extra if x not in used_prev] or list(extra)
+    used_ep = set()
+    def _pick(_m):
+        nonlocal pool_c, pool_e
+        if not pool_c: pool_c = [x for x in core if x not in used_ep] or list(core)
+        if not pool_e: pool_e = [x for x in extra if x not in used_ep] or list(extra)
+        src = pool_c if (_rnd.random() < 0.90 and pool_c) or not pool_e else pool_e
+        choice = _rnd.choice(src)
+        if choice in pool_c: pool_c.remove(choice)
+        if choice in pool_e: pool_e.remove(choice)
+        used_ep.add(choice)
+        return f"[PROP: {choice}]"
+    return re.sub(r"\[PROP:\s*[^\]]+\]", _pick, script_text, flags=re.I)
+
 def sync_extensible_tags_to_custom_assets(script_text: str, custom_arg: str = "", outdir: str = "", raw_llm_text: str = "") -> None:
     cpath = _resolve_custom_assets_path(custom_arg, outdir)
     data = load_reusable_custom_assets(custom_arg, outdir)
@@ -238,7 +274,7 @@ def sync_extensible_tags_to_custom_assets(script_text: str, custom_arg: str = ""
 VALID_EXPRS = {"neutral", "shocked", "deadpan", "smug", "sad", "panic", "sleepy_heavy", "confident", "embarrassed"}
 VALID_PROPS = {
     "none",
-    "hp_scroll",
+    "hp_scroll", "battery_meletus", "awan_hujan", "burung_terbang", "notif_hp", "dompet_kosong", "saldo_tipis", "alarm_pagi", "kunci_motor", "helm_motor", "payung_lipat", "tas_ransel", "deadline_merah", "kalender_tanggal", "struk_belanja", "paket_cod", "sinyal_hilang", "wifi_putus", "powerbank_low", "earphone_kusut", "gelas_es_teh", "piring_kosong", "uang_receh", "kartu_atm", "motor_mogok", "lampu_merah", "macet_klakson", "kacamata_melorot", "buku_catatan", "pulpen_macet", "kursi_plastik", "lampu_bohlam", "stopkontak", "sandal_jepit", "botol_minum", "tisu_kotak", "camilan_bungkus", "tanda_tanya", "hati_retak", "api_semangat", "bintang_pusing", "papan_tulis", "meja_kelas", "wastafel_toilet", "mikrofon_panggung", "tas_sekolah", "kereta_komuter", "halte_bus", "kasir_minimarket", "antrian_panjang", "timbangan_badan", "cermin_retak", "sapu_lidi", "ember_air", "jemuran_baju", "setrika_panas", "kompor_gas", "wajan_gosong", "kulkas_kosong", "kasur_lantai", "guling_lusuh", "jendela_malam", "bulan_sabit", "matahari_terik", "petir_sambar", "daun_gugur", "kucing_tetangga", "nyamuk_nakal", "kecoa_terbang", "cicak_dinding", "piala_debu", "medali_kertas", "amplop_coklat", "surat_tagihan", "tiket_bioskop", "popcorn_tumpah", "kamera_hp", "ring_light", "mic_podcast", "gitar_tua", "bola_kempes", "raket_nyamuk", "obat_pusing", "termometer_demam", "masker_kain", "hand_sanitizer", "koper_liburan",
     "hujan_jendela",
     "kopi_panas",
     "bantal_selimut",
@@ -640,6 +676,7 @@ def main() -> None:
         else:
             script_text = generate_script_with_gemini(args.topic, args.episode)
 
+        script_text = enforce_unique_permanent_props(script_text, args.outdir)
         with open(script_out, "w", encoding="utf-8") as f:
             f.write(script_text + "\n")
 

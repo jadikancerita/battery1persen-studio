@@ -51,7 +51,7 @@ MB.parseDirs = (mdText, customPalettes = {}) => {
     const pm = l.match(/\[POSE:\s*([a-z0-9_]+)\]/i); if (pm) pose = pm[1].toLowerCase();
     const exm = l.match(/\[(?:EXPR|EMOTION):\s*([a-z0-9_]+)(?:[^\]]*)\]/i); if (exm) expr = exm[1].toLowerCase();
     const sm = l.match(/\[SHOT:\s*([a-z0-9_]+)\]/i); if (sm) shot = sm[1].toLowerCase();
-    const prm = l.match(/\[PROP:\s*([a-z0-9_]+)\]/i); if (prm) prop = prm[1].toLowerCase();
+    const prm = l.match(/\[PROP:\s*([^\]]+)\]/i); if (prm) prop = prm[1].trim().toLowerCase();
     const bm = l.match(/\[BG:\s*([a-z0-9_]+)\]/i); if (bm && palettes[bm[1].toLowerCase()]) bg = palettes[bm[1].toLowerCase()];
     const noTags = l.replace(/\[[^\]]+\]/g, " ");
     for (const qm of noTags.matchAll(/"([^"]+)"/g)) {

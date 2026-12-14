@@ -32,14 +32,14 @@ textarea{width:100%;min-height:92px;background:#121110;color:#f5f0e6;border:1px 
     <div class="mono"><span id="lblF">Frame 0 / 180</span><span id="lblT">0.00s / 6.00s</span></div>
     <div class="row"><button class="pri" id="btnPlay">▶ Putar</button><button id="btnPrev">⏮ -1f</button><button id="btnNext">⏭ +1f</button><button id="btnZero">↺ Awal</button><button id="btnPng">📸 PNG</button></div>
     <div class="grid"><label class="f">FPS<select id="selFps"><option value="30" selected>30 fps</option><option value="15">15 fps</option></select></label><label class="f">Subtitle<select id="selSub"><option value="word_pill" selected>word_pill</option><option value="clean_srt">clean_srt</option></select></label></div>
-    <div class="row"><label><input type="checkbox" id="chkLip" checked> Lip-Sync VO</label><label><input type="checkbox" id="chkSafe"> Safe-Zone TikTok</label></div>
+    <div class="row"><label><input type="checkbox" id="chkLip" checked> Lip-Sync VO</label><label><input type="checkbox" id="chkSafe"> Safe-Zone TikTok</label><label style="background:#292623;border:1px solid #3a3530;padding:4px 8px;border-radius:8px;cursor:pointer">🎙️ VO Audio<input type="file" id="inpAudio" accept="audio/*" style="display:none"></label></div>
   </div>
   <div style="display:flex;flex-direction:column;gap:12px">
     <div class="card"><h2><span>1. Inspektur Katalog Aset</span><button class="pri" id="btnTestAsset">Uji Aset Ini</button></h2>
       <div class="grid"><label class="f">POSE<select id="selPose"></select></label><label class="f">EXPR<select id="selExpr"></select></label><label class="f">SHOT<select id="selShot"></select></label><label class="f">PROP<select id="selProp"></select></label><label class="f">BG<select id="selBg"></select></label></div>
       <div class="row"><button id="btnAddTag">+ Sisipkan ke Script</button><button id="btnCopyTag">Salin Tag</button></div>
     </div>
-    <div class="card"><h2><span>2. Editor Naskah & SRT</span><span class="row"><button id="btnMulti">Contoh Multi-Adegan</button><button id="btnAutoSrt">Auto-SRT</button><button class="pri" id="btnRender">Render</button></span></h2>
+    <div class="card"><h2><span>2. Editor Naskah & SRT</span><span class="row"><button id="btnRandEp" class="pri">🎲 Acak Ep (90/10)</button><button id="btnMulti">Contoh 3 Slot</button><button id="btnAutoSrt">Auto-SRT</button><button class="pri" id="btnRender">Render</button></span></h2>
       <div class="grid">
         <label class="f">script.md<textarea id="txtScript">[POSE: melambai_pede] [EXPR: confident] [SHOT: medium] [PROP: parkiran_lambaian] [BG: parkiran_sore]
 "lihat orang melambai di parkiran"
@@ -62,7 +62,7 @@ ternyata dia dadah ke belakangku</textarea></label>
     </div>
   </div>
 </div>
-<script src="./js/parser.js"></script><script src="./js/character.js"></script><script src="./js/stage.js"></script><script src="./js/core.js"></script>
+<script src="./js/parser.js"></script><script src="./js/character.js"></script><script src="./js/props.js"></script><script src="./js/stage.js"></script><script src="./js/core.js"></script>
 <script>
 (() => {
   const $ = id => document.getElementById(id);

@@ -73,6 +73,7 @@ MB.drawSubtitle = (ctx, activeCue, words, tAudio, subtitleMode) => {
 (() => {
   const origDrawProps = MB.drawProps;
   MB.drawProps = (ctx, registry, propName, anchors = {}) => {
+    if (typeof MB.renderPropStage === "function" && MB.renderPropStage(ctx, registry, propName, anchors)) return;
     const t = Number(anchors.time || 0), ph = t * 2.05, boil = Math.floor(t * 8) % 3;
     const clampBox = (x, y, w, h) => {
       const cw = Math.min(w, 420), ch = Math.min(h, 456);
