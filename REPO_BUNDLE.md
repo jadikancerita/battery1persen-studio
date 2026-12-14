@@ -1,8 +1,8 @@
 # REPO_BUNDLE — battery1persen-studio
 
-- **Versi Bundle:** `v24-5e30eda`
-- **Diperbarui:** `2026-12-14 23:41:18 WIB`
-- **Perubahan:** feat(props): add 100 permanent animated props, 5s dynamic lifecycle, and 90/10 randomizer
+- **Versi Bundle:** `v25-a6391c0`
+- **Diperbarui:** `2026-12-15 00:12:38 WIB`
+- **Perubahan:** feat(props): redraw all props to window scale P1, add AI Vision validator, and randomize 1-3 simultaneous props
 - **Raw URL:** https://raw.githubusercontent.com/jadikancerita/battery1persen-studio/state/REPO_BUNDLE.md
 
 ---
@@ -1060,128 +1060,99 @@ VOICE CHARACTER: Riko — pria Indonesia awal 20-an, santai, deadpan ringan, sem
     "hp_scroll": [
       {
         "type": "rect",
-        "anchor": "body",
-        "x": 86,
-        "y": 4,
-        "w": 24,
-        "h": 40,
-        "r": 5,
+        "composer": "v2",
+        "anchor": "stage",
+        "x": 54,
+        "y": 310,
+        "w": 96,
+        "h": 132,
+        "r": 14,
         "fill": "#d6eaf8",
-        "width": 3.0
-      },
-      {
-        "type": "line",
-        "anchor": "body",
-        "x1": 92,
-        "y1": 14,
-        "x2": 104,
-        "y2": 14,
-        "width": 2.0
+        "width": 3.4
       }
     ],
     "hujan_jendela": [
       {
         "type": "rect",
+        "composer": "v2",
         "anchor": "stage",
-        "x": 62,
-        "y": 334,
-        "w": 92,
-        "h": 112,
-        "r": 8,
-        "fill": "rgba(214,234,248,0.45)",
-        "width": 3.0
-      },
-      {
-        "type": "line",
-        "anchor": "stage",
-        "x1": 108,
-        "y1": 334,
-        "x2": 108,
-        "y2": 446,
-        "width": 2.4
-      },
-      {
-        "type": "line",
-        "anchor": "stage",
-        "x1": 62,
-        "y1": 390,
-        "x2": 154,
-        "y2": 390,
-        "width": 2.4
+        "x": 46,
+        "y": 308,
+        "w": 112,
+        "h": 134,
+        "r": 10,
+        "fill": "rgba(214,234,248,0.48)",
+        "width": 3.4
       }
     ],
     "kopi_panas": [
       {
         "type": "rect",
-        "anchor": "body",
-        "x": 92,
-        "y": 2,
-        "w": 22,
-        "h": 24,
-        "r": 4,
+        "composer": "v2",
+        "anchor": "stage",
+        "x": 52,
+        "y": 316,
+        "w": 102,
+        "h": 122,
+        "r": 12,
         "fill": "#fffdf6",
-        "width": 3.0
-      },
-      {
-        "type": "line",
-        "anchor": "body",
-        "x1": 99,
-        "y1": -6,
-        "x2": 97,
-        "y2": -18,
-        "width": 2.0
+        "width": 3.4
       }
     ],
     "handuk_basah": [
       {
         "type": "rect",
-        "anchor": "head",
-        "x": -20,
-        "y": -50,
-        "w": 40,
-        "h": 15,
-        "r": 5,
+        "composer": "v2",
+        "anchor": "stage",
+        "x": 52,
+        "y": 316,
+        "w": 102,
+        "h": 122,
+        "r": 10,
         "fill": "#a0c4ff",
-        "width": 2.0
+        "width": 3.2
       }
     ],
     "gelas_kosong": [
       {
         "type": "rect",
-        "anchor": "ground",
-        "x": 120,
-        "y": -40,
-        "w": 25,
-        "h": 40,
-        "r": 2,
+        "composer": "v2",
+        "anchor": "stage",
+        "x": 56,
+        "y": 312,
+        "w": 94,
+        "h": 128,
+        "r": 8,
         "fill": "#e2ece9",
-        "width": 2.5
+        "width": 3.2
       }
     ],
     "selimut_tipis": [
       {
         "type": "rect",
-        "anchor": "body",
-        "x": -60,
-        "y": 20,
-        "w": 120,
-        "h": 80,
-        "r": 10,
+        "composer": "v2",
+        "anchor": "stage",
+        "x": 46,
+        "y": 318,
+        "w": 114,
+        "h": 118,
+        "r": 14,
         "fill": "#ffcad4",
-        "width": 3.0
+        "width": 3.4
       }
     ],
     "jendela_kaca": [
       {
         "type": "rect",
+        "composer": "v2",
         "anchor": "stage",
-        "x": -180,
-        "y": -200,
-        "w": 100,
-        "h": 200,
-        "r": 8,
-        "fill": "#bdb2ff",
-        "width": 4.0
+        "x": 46,
+        "y": 308,
+        "w": 112,
+        "h": 134,
+        "r": 10,
+        "fill": "rgba(214,234,248,0.52)",
+        "width": 3.4
       }
     ],
     "jam_dinding": [
@@ -2142,171 +2113,126 @@ window.MB = window.MB || {};
     "obat_pusing","termometer_demam","masker_kain","hand_sanitizer","koper_liburan"
   ];
   const ALL_100 = [...CORE_50, ...EXTRA_50];
-  const SLOTS = { kiri: { x: 106, y: 356 }, tengah: { x: 240, y: 344 }, kanan: { x: 374, y: 356 } };
+  const SLOTS = { kiri: { x: 100, y: 374 }, tengah: { x: 242, y: 332 }, kanan: { x: 382, y: 374 } };
+  const PAIR_SLOTS = [{ x: 102, y: 372 }, { x: 380, y: 372 }];
   const SLOT_ORDER = ["kiri", "tengah", "kanan"];
   const TRAVERSE_SET = new Set(["burung_terbang","awan_hujan","nyamuk_nakal","kecoa_terbang","motor_mogok","kereta_komuter","sandal_jepit","uang_receh","daun_gugur"]);
-
   MB.PROP_CATALOG = { CORE_50, EXTRA_50, ALL_100 };
-
-  MB.pickEpisodeProps = (count = 3, usedHistory = []) => {
+  MB.pickEpisodeProps = (count = 3, usedHistory = [], extraCatalog = []) => {
     const used = new Set((usedHistory || []).map(x => String(x).toLowerCase()));
-    let poolCore = CORE_50.filter(x => !used.has(x));
-    let poolExtra = EXTRA_50.filter(x => !used.has(x));
+    const legacyExtra = (extraCatalog || []).map(x => String(x).toLowerCase()).filter(x => x && x !== "none" && !ALL_100.includes(x));
+    const allExtra = [...EXTRA_50, ...legacyExtra];
+    let poolCore = CORE_50.filter(x => !used.has(x)), poolExtra = allExtra.filter(x => !used.has(x));
     if (poolCore.length < count) poolCore = [...CORE_50];
-    if (poolExtra.length < count) poolExtra = [...EXTRA_50];
+    if (poolExtra.length < count) poolExtra = [...allExtra];
     const picked = [];
     while (picked.length < count) {
-      const useCore = (Math.random() < 0.90 && poolCore.length > 0) || poolExtra.length === 0;
-      const src = useCore ? poolCore : poolExtra;
-      const idx = Math.floor(Math.random() * src.length);
-      const item = src.splice(idx, 1)[0];
+      const src = ((Math.random() < 0.90 && poolCore.length > 0) || poolExtra.length === 0) ? poolCore : poolExtra;
+      const item = src.splice(Math.floor(Math.random() * src.length), 1)[0];
       if (item && !picked.includes(item)) picked.push(item);
     }
     return picked;
   };
-
   MB.parsePropSpec = raw => {
     const str = String(raw || "none").trim().toLowerCase();
     if (!str || str === "none") return [];
     return str.split(/[,+|]+/).map(s => s.trim()).filter(Boolean).slice(0, 3).map((tok, i) => {
       const [name, slotRaw] = tok.split("@").map(x => x.trim());
-      const slot = SLOTS[slotRaw] ? slotRaw : SLOT_ORDER[i % 3];
-      return { name, slot, explicitSlot: Boolean(SLOTS[slotRaw]) };
+      return { name, slot: SLOTS[slotRaw] ? slotRaw : SLOT_ORDER[i % 3], explicitSlot: Boolean(SLOTS[slotRaw]) };
     }).filter(x => x.name && x.name !== "none");
   };
-
-  function drawSinglePropArt(ctx, name, cx, cy, localT, ph, boil) {
-    ctx.save();
-    ctx.translate(cx, cy);
-    ctx.strokeStyle = "#1d1b19";
-    ctx.lineCap = "round";
-    ctx.lineJoin = "round";
-
-    if (name === "battery_meletus") {
-      const boomAt = 1.45;
+  function drawWindowCard(ctx, w, h, fill, seed, boil) {
+    MB.strokeCleanPoly(ctx, MB.getCleanRoundedPts(-w / 2, -h / 2, w, h, 14, seed + boil, 0.85), { width: 3.4, fill, overshoot: 2.2 });
+    MB.strokeCleanPoly(ctx, MB.getCleanRoundedPts(-w / 2 + 4, -h / 2 + 4, w - 8, h - 8, 11, seed + 7, 0.6), { width: 1.4, color: "rgba(29,27,25,0.22)", overshoot: 1.5 });
+  }
+  function drawSinglePropArt(ctx, name, cx, cy, localT, ph, boil, scale = 1.0) {
+    ctx.save(); ctx.translate(cx, cy); ctx.scale(scale, scale);
+    ctx.strokeStyle = "#1d1b19"; ctx.lineCap = "round"; ctx.lineJoin = "round";
+    const bob = Math.sin(ph * 1.9) * 3.5;
+    if (name === "hujan_jendela" || name === "jendela_kaca" || name === "jendela_malam") {
+      const isNight = name === "jendela_malam";
+      drawWindowCard(ctx, 112, 134, isNight ? "#2c3e50" : "rgba(214,234,248,0.52)", 401, boil);
+      MB.drawCleanInkLine(ctx, 0, -67, 0, 67, { width: 2.8, color: "rgba(29,27,25,0.68)", amp: 0.6, overshoot: 1, seed: 402 });
+      MB.drawCleanInkLine(ctx, -56, 4, 56, 4, { width: 2.8, color: "rgba(29,27,25,0.68)", amp: 0.6, overshoot: 1, seed: 403 });
+      if (isNight) {
+        ctx.fillStyle = "#f7dc6f"; ctx.beginPath(); ctx.arc(-24, -30, 12, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = "#2c3e50"; ctx.beginPath(); ctx.arc(-19, -33, 10, 0, Math.PI * 2); ctx.fill();
+      } else {
+        ctx.strokeStyle = "rgba(29,27,25,0.48)"; ctx.lineWidth = 2.2;
+        for (let i = 0; i < 8; i++) { const dp = (ph * 1.1 + i * 0.17) % 1, dx = -38 + (i % 4) * 24 - dp * 9, dy = -52 + dp * 102; ctx.beginPath(); ctx.moveTo(dx, dy); ctx.lineTo(dx - 6, dy + 14); ctx.stroke(); }
+      }
+      ctx.restore(); return true;
+    }
+    if (name === "battery_meletus" || name === "powerbank_low") {
+      const boomAt = name === "battery_meletus" ? 1.55 : 999;
       if (localT < boomAt) {
-        const p = localT / boomAt;
-        const shake = Math.sin(localT * 46) * (2 + p * 7);
-        const sc = 1 + p * 0.24;
-        ctx.translate(shake, 0); ctx.scale(sc, sc);
-        MB.strokeCleanPoly(ctx, MB.getCleanRoundedPts(-24, -36, 48, 72, 9, 501 + boil, 0.9), { width: 3.4, fill: "#fffdf6", overshoot: 2 });
-        MB.strokeCleanPoly(ctx, MB.getCleanRoundedPts(-10, -44, 20, 8, 3, 502, 0.6), { width: 2.8, fill: "#d5d8dc", overshoot: 1 });
-        ctx.fillStyle = `rgba(222,72,62,${0.65 + 0.35 * Math.sin(localT * 24)})`;
-        ctx.beginPath(); ctx.roundRect(-18, 12, 36, 18, 4); ctx.fill();
-        ctx.font = 'bold 16px "Patrick Hand",cursive'; ctx.fillStyle = "#b92a23"; ctx.textAlign = "center"; ctx.fillText("99°C!", 0, 8);
+        const p = Math.min(1, localT / 1.55);
+        ctx.translate(name === "battery_meletus" ? Math.sin(localT * 42) * (2 + p * 6) : 0, bob * 0.5);
+        drawWindowCard(ctx, 84, 124, "#fffdf6", 501, boil);
+        MB.strokeCleanPoly(ctx, MB.getCleanRoundedPts(-18, -72, 36, 12, 4, 502, 0.6), { width: 3.0, fill: "#d5d8dc", overshoot: 1 });
+        ctx.fillStyle = `rgba(222,72,62,${0.55 + 0.45 * Math.sin(localT * 18)})`; ctx.beginPath(); ctx.roundRect(-30, 26, 60, 24, 6); ctx.fill();
+        ctx.font = 'bold 21px "Patrick Hand",cursive'; ctx.fillStyle = "#b92a23"; ctx.textAlign = "center"; ctx.fillText(name === "battery_meletus" ? "99°C!" : "LOW 1%", 0, 14);
       } else {
         const bt = Math.min(1, (localT - boomAt) / 1.1);
-        const rBlast = 22 + bt * 38;
-        ctx.fillStyle = `rgba(247,220,111,${Math.max(0, 0.85 - bt * 0.85)})`;
-        ctx.beginPath(); ctx.arc(0, 0, rBlast, 0, Math.PI * 2); ctx.fill();
-        for (let i = 0; i < 8; i++) {
-          const ang = (i / 8) * Math.PI * 2 + 0.3;
-          const dist = 12 + bt * 48;
-          const sx = Math.cos(ang) * dist, sy = Math.sin(ang) * dist + bt * bt * 18;
-          MB.drawCleanInkLine(ctx, sx * 0.5, sy * 0.5, sx, sy, { width: 3, color: i % 2 ? "#de483e" : "#1d1b19", amp: 0.5, overshoot: 1, seed: 510 + i });
-          ctx.fillStyle = `rgba(120,115,110,${Math.max(0, 0.65 - bt * 0.6)})`;
-          ctx.beginPath(); ctx.arc(sx * 0.85, sy * 0.85 - bt * 14, 10 * (1 - bt * 0.4), 0, Math.PI * 2); ctx.fill();
-        }
-        ctx.font = 'bold 20px "Patrick Hand",cursive'; ctx.fillStyle = `rgba(185,42,35,${Math.max(0, 1 - bt * 0.7)})`;
-        ctx.textAlign = "center"; ctx.fillText("DUAR! 0%", 0, -18 - bt * 12);
+        ctx.fillStyle = `rgba(247,220,111,${Math.max(0, 0.9 - bt * 0.85)})`; ctx.beginPath(); ctx.arc(0, 0, 32 + bt * 48, 0, Math.PI * 2); ctx.fill();
+        for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2 + 0.3, d = 18 + bt * 56, sx = Math.cos(a) * d, sy = Math.sin(a) * d + bt * bt * 20; MB.drawCleanInkLine(ctx, sx * 0.4, sy * 0.4, sx, sy, { width: 3.2, color: i % 2 ? "#de483e" : "#1d1b19", amp: 0.5, overshoot: 1, seed: 510 + i }); }
+        ctx.font = 'bold 24px "Patrick Hand",cursive'; ctx.fillStyle = `rgba(185,42,35,${Math.max(0, 1 - bt * 0.6)})`; ctx.textAlign = "center"; ctx.fillText("DUAR! 0%", 0, -14 - bt * 14);
       }
       ctx.restore(); return true;
     }
-    if (name === "jam_dinding") {
-      ctx.fillStyle = "#fffdf6"; ctx.beginPath(); ctx.arc(0, 0, 34, 0, Math.PI * 2); ctx.fill();
-      ctx.lineWidth = 3.2; ctx.stroke();
-      for (let i = 0; i < 12; i++) {
-        const a = (i / 12) * Math.PI * 2;
-        ctx.beginPath(); ctx.moveTo(Math.cos(a) * 26, Math.sin(a) * 26); ctx.lineTo(Math.cos(a) * 30, Math.sin(a) * 30); ctx.stroke();
-      }
-      const aMin = localT * 0.6 - Math.PI / 2, aSec = localT * 6.283 - Math.PI / 2;
-      ctx.lineWidth = 2.8; ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(Math.cos(aMin) * 18, Math.sin(aMin) * 18); ctx.stroke();
-      ctx.strokeStyle = "#de483e"; ctx.lineWidth = 1.8; ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(Math.cos(aSec) * 25, Math.sin(aSec) * 25); ctx.stroke();
+    if (name === "jam_dinding" || name === "alarm_pagi") {
+      ctx.translate(name === "alarm_pagi" ? Math.sin(localT * 36) * 3.5 : 0, bob * 0.4);
+      ctx.fillStyle = "#fffdf6"; ctx.beginPath(); ctx.arc(0, 4, 52, 0, Math.PI * 2); ctx.fill(); ctx.lineWidth = 3.6; ctx.stroke();
+      const aMin = localT * 0.7 - Math.PI / 2, aSec = localT * 6.283 - Math.PI / 2;
+      ctx.lineWidth = 3.2; ctx.beginPath(); ctx.moveTo(0, 4); ctx.lineTo(Math.cos(aMin) * 28, 4 + Math.sin(aMin) * 28); ctx.stroke();
+      ctx.strokeStyle = "#de483e"; ctx.lineWidth = 2.2; ctx.beginPath(); ctx.moveTo(0, 4); ctx.lineTo(Math.cos(aSec) * 38, 4 + Math.sin(aSec) * 38); ctx.stroke();
       ctx.restore(); return true;
     }
-
-    if (name === "awan_hujan") {
-      const bob = Math.sin(ph * 1.4) * 4;
-      ctx.fillStyle = "#ecf0f1"; ctx.lineWidth = 3;
-      ctx.beginPath(); ctx.arc(-16, -6 + bob, 15, 0, Math.PI * 2); ctx.arc(2, -12 + bob, 18, 0, Math.PI * 2); ctx.arc(20, -5 + bob, 14, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-      ctx.strokeStyle = "#3498db"; ctx.lineWidth = 2.2;
-      for (let i = 0; i < 5; i++) {
-        const dp = (localT * 1.6 + i * 0.21) % 1, rx = -18 + i * 9 - dp * 6, ry = 10 + bob + dp * 26;
-        ctx.beginPath(); ctx.moveTo(rx, ry); ctx.lineTo(rx - 3, ry + 8); ctx.stroke();
-      }
+    if (name === "hp_scroll" || name === "notif_hp" || name === "kamera_hp" || name === "sinyal_hilang" || name === "wifi_putus") {
+      drawWindowCard(ctx, 84, 130, "#2c3e50", 530, boil);
+      MB.strokeCleanPoly(ctx, MB.getCleanRoundedPts(-34, -52, 68, 102, 8, 531, 0.5), { width: 2.4, fill: "#d6eaf8", overshoot: 1 });
+      const scr = (localT * 26) % 24;
+      for (let r = 0; r < 3; r++) MB.strokeCleanPoly(ctx, MB.getCleanRoundedPts(-26, -38 + r * 28 + scr * 0.4, 52, 18, 5, 533 + r, 0.5), { width: 2.0, fill: "#fffdf6", overshoot: 1 });
       ctx.restore(); return true;
     }
-
-    if (name === "burung_terbang") {
-      const flap = Math.sin(localT * 13) * 15, glide = Math.cos(localT * 6) * 4;
-      ctx.lineWidth = 3.2;
-      ctx.beginPath(); ctx.moveTo(-26, flap + glide); ctx.quadraticCurveTo(-12, -12 + glide, 0, glide); ctx.quadraticCurveTo(12, -12 + glide, 26, flap + glide); ctx.stroke();
+    if (name === "kopi_panas" || name === "gelas_es_teh" || name === "gelas_kosong" || name === "botol_minum" || name === "mie_instan") {
+      if (name === "mie_instan") MB.strokeCleanPoly(ctx, MB.getCleanRoundedPts(-52, -4, 104, 54, 22, 540, 0.8), { width: 3.4, fill: "#fdebd0", overshoot: 2 });
+      else drawWindowCard(ctx, 76, 102, name === "kopi_panas" ? "#fffdf6" : "#d6eaf8", 542, boil);
+      for (let s = 0; s < 3; s++) { const sp = (localT * 1.3 + s * 0.33) % 1, sx = -18 + s * 18 + Math.sin(ph * 2 + s) * 5, sy = -22 - sp * 36; ctx.strokeStyle = `rgba(29,27,25,${0.55 * (1 - sp)})`; ctx.lineWidth = 2.4; ctx.beginPath(); ctx.moveTo(sx, sy); ctx.quadraticCurveTo(sx + 6, sy - 8, sx, sy - 16); ctx.stroke(); }
       ctx.restore(); return true;
     }
-
-    if (name === "komen_melayang") {
-      const txt = ["eh seriusan?", "kok bisa gitu", "malu banget"][boil % 3];
-      MB.strokeCleanPoly(ctx, MB.getCleanRoundedPts(-56, -18, 112, 36, 11, 520 + boil, 0.8), { width: 2.8, fill: "rgba(255,253,246,0.92)", overshoot: 2 });
-      ctx.font = 'bold 15px "Patrick Hand",cursive'; ctx.fillStyle = "#1d1b19"; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText(txt, 0, 1);
+    if (name === "komen_melayang" || name === "parkiran_lambaian" || name === "parkiran_salah_alamat" || name === "parkiran_helm") {
+      ctx.translate(0, bob);
+      const msgs = { komen_melayang: ["eh salah orang?", "malu banget woy", "pura2 benerin helm"], parkiran_lambaian: ["~ hai! sini!", "dadah pede...", "eh lihat sini!"], parkiran_salah_alamat: ["eh salah... →", "bukan kamu!", "malu tembus atap"], parkiran_helm: ["benerin helm dulu", "klik! aman...", "gaya cool 1%"] };
+      drawWindowCard(ctx, 118, 66, "rgba(255,253,246,0.94)", 550, boil);
+      ctx.font = 'bold 17px "Patrick Hand",cursive'; ctx.fillStyle = "#1d1b19"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      ctx.fillText((msgs[name] || ["hai!"])[Math.floor(localT / 1.6) % 3], 0, 0);
       ctx.restore(); return true;
     }
-
-    const idx = Math.max(0, ALL_100.indexOf(name));
-    const palettes = ["#fffdf6", "#d6eaf8", "#fdebd0", "#e8daef", "#d5f5e3"];
-    const fill = palettes[idx % palettes.length];
-    const pulse = 1 + Math.sin(ph * 2.2 + idx) * 0.05;
-    const tilt = Math.sin(ph * 1.8 + idx) * 0.08;
-    ctx.rotate(tilt); ctx.scale(pulse, pulse);
-    MB.strokeCleanPoly(ctx, MB.getCleanRoundedPts(-42, -26, 84, 52, 13, 600 + (idx % 20) + boil, 0.85), { width: 3.0, fill, overshoot: 2.2 });
-    const sparkX = Math.cos(ph * 2 + idx) * 32, sparkY = -30 - Math.abs(Math.sin(ph * 2.5)) * 7;
-    ctx.fillStyle = "#f7dc6f"; ctx.beginPath(); ctx.arc(sparkX, sparkY, 4.2, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-    const label = name.replace(/_/g, " ");
-    ctx.font = 'bold 14px "Patrick Hand",cursive'; ctx.fillStyle = "#1d1b19"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
-    const parts = label.split(" ");
-    if (parts.length > 1) { ctx.fillText(parts[0], 0, -7); ctx.fillText(parts.slice(1).join(" "), 0, 9); }
-    else ctx.fillText(label, 0, 1);
+    const idx = Math.max(0, ALL_100.indexOf(name)), palettes = ["#fffdf6", "#d6eaf8", "#fdebd0", "#e8daef", "#d5f5e3"];
+    ctx.translate(0, bob);
+    drawWindowCard(ctx, 110, 128, palettes[idx % palettes.length], 600 + (idx % 30), boil);
+    ctx.save(); ctx.translate(0, -16); ctx.rotate(Math.sin(ph * 1.6 + idx) * 0.14);
+    ctx.fillStyle = "#f7dc6f"; ctx.beginPath(); ctx.arc(0, 0, 22, 0, Math.PI * 2); ctx.fill(); ctx.lineWidth = 3.0; ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(-10, 0); ctx.lineTo(10, 0); ctx.moveTo(0, -10); ctx.lineTo(0, 10); ctx.stroke();
     ctx.restore();
-    return true;
+    const parts = name.replace(/_/g, " ").split(" ");
+    ctx.font = 'bold 16px "Patrick Hand",cursive'; ctx.fillStyle = "#1d1b19"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    if (parts.length > 1) { ctx.fillText(parts[0], 0, 26); ctx.fillText(parts.slice(1).join(" "), 0, 44); } else ctx.fillText(parts[0], 0, 34);
+    ctx.restore(); return true;
   }
-
   MB.renderPropStage = (ctx, registry, propSpec, anchors = {}) => {
     const items = MB.parsePropSpec(propSpec);
     if (!items.length) return false;
-    const t = Number(anchors.time || 0);
-    const cueStart = Number(anchors.cueStart || 0);
-    const segT = Math.max(0, t - cueStart);
-    const MAX_LIFE = 5.0;
-    const isSingle = items.length === 1;
-
+    const t = Number(anchors.time || 0), localT = Math.max(0, t - Number(anchors.cueStart || 0)), MAX_LIFE = 5.0;
+    if (localT > MAX_LIFE) return true;
+    const alpha = Math.min(1, localT / 0.25) * (localT > (MAX_LIFE - 0.35) ? Math.max(0, (MAX_LIFE - localT) / 0.35) : 1);
+    const count = items.length, scale = count === 1 ? 1.0 : (count === 2 ? 0.90 : 0.86);
     items.forEach((item, idx) => {
-      const delay = isSingle ? 0 : idx * 0.65;
-      const localT = segT - delay;
-      if (localT < 0 || localT > MAX_LIFE) return;
-
-      const fadeIn = Math.min(1, localT / 0.28);
-      const fadeOut = localT > (MAX_LIFE - 0.35) ? Math.max(0, (MAX_LIFE - localT) / 0.35) : 1;
-      const alpha = fadeIn * fadeOut;
-
-      let pos = { ...SLOTS[item.slot] };
-      if (isSingle && !item.explicitSlot) {
-        const p = Math.min(1, localT / MAX_LIFE);
-        const ease = 1 - Math.pow(1 - p, 3);
-        if (TRAVERSE_SET.has(item.name)) {
-          pos.x = 88 + p * 304;
-          pos.y = 338 + Math.sin(p * Math.PI * 2) * 18;
-        } else {
-          pos.x = 96 + ease * 144;
-          pos.y = 358 - ease * 14 + Math.sin(localT * 2.4) * 5;
-        }
-      } else {
-        pos.y += Math.sin(t * 2.1 + idx * 1.4) * 5;
-      }
-
-      const cx = Math.max(58, Math.min(410, pos.x));
-      const cy = Math.max(296, Math.min(448, pos.y));
-      ctx.save();
-      ctx.globalAlpha = alpha;
-      drawSinglePropArt(ctx, item.name, cx, cy, localT, t * 2.05, Math.floor(t * 8) % 3);
+      let pos = count === 2 && !item.explicitSlot ? { ...PAIR_SLOTS[idx] } : { ...SLOTS[item.slot] };
+      if (count === 1 && !item.explicitSlot) pos = TRAVERSE_SET.has(item.name) ? { x: 92 + Math.min(1, localT / MAX_LIFE) * 296, y: 336 + Math.sin(Math.min(1, localT / MAX_LIFE) * Math.PI * 2) * 14 } : { ...SLOTS.kiri };
+      ctx.save(); ctx.globalAlpha = alpha;
+      drawSinglePropArt(ctx, item.name, Math.max(66, Math.min(392, pos.x)), Math.max(304, Math.min(436, pos.y)), localT, t * 2.05, Math.floor(t * 8) % 3, scale);
       ctx.restore();
     });
     return true;
@@ -2601,6 +2527,7 @@ ternyata dia dadah ke belakangku</textarea></label>
   $("btnCopyTag").onclick = () => navigator.clipboard?.writeText(tagStr()); $("btnCopySc").onclick = () => navigator.clipboard?.writeText($("txtScript").value); $("btnCopySr").onclick = () => navigator.clipboard?.writeText($("txtSrt").value); $("btnCopyJ").onclick = () => navigator.clipboard?.writeText($("txtJson").value);
   $("btnAutoSrt").onclick = () => { genSrt(); applyStage(false); }; $("btnRender").onclick = () => applyStage(true);
   $("btnMulti").onclick = () => { const r = reg(), p = Object.keys(r.poses), e = Object.keys(r.exprs), s = Object.keys(r.shots), pr = Object.keys(r.props), b = Object.keys(r.bgPalettes), pk = (a, i, d) => a.length ? a[i % a.length] : d; $("txtScript").value = [0, 1, 2].map(i => `[POSE: ${pk(p, i, "bungkuk_lelah")}] [EXPR: ${pk(e, i + 1, "neutral")}] [SHOT: ${pk(s, i, "medium")}] [PROP: ${pk(pr, i + 1, "none")}] [BG: ${pk(b, i, "warm_cream")}]\n"uji adegan ${i + 1}"`).join("\n\n"); genSrt(); applyStage(false); };
+  $("btnRandEp").onclick = () => { const r = reg(), p = Object.keys(r.poses), b = Object.keys(r.bgPalettes), allProps = Object.keys(r.props || {}).filter(x => x && x !== "none"), hist = JSON.parse(localStorage.getItem("b1p_used_props") || "[]"), usedAll = []; const scenes = [0, 1, 2].map(i => { const simCount = [1, 2, 3][Math.floor(Math.random() * 3)]; const picked = typeof window.MB.pickEpisodeProps === "function" ? window.MB.pickEpisodeProps(simCount, [...hist, ...usedAll], allProps) : [...allProps].sort(() => Math.random() - 0.5).slice(0, simCount); usedAll.push(...picked); return `[POSE: ${p[(i * 3 + Math.floor(Math.random() * p.length)) % p.length]}] [SHOT: medium] [PROP: ${picked.join(" + ")}] [BG: ${b[(i + Math.floor(Math.random() * b.length)) % b.length]}]\n"adegan ${i + 1} (${simCount} prop): ${picked.map(x => x.replace(/_/g, " ")).join(", ")}"`; }); localStorage.setItem("b1p_used_props", JSON.stringify([...hist, ...usedAll].slice(-45))); if (usedAll[0] && [...$("selProp").options].some(o => o.value === usedAll[0])) $("selProp").value = usedAll[0]; $("txtScript").value = scenes.join("\n\n"); genSrt(); applyStage(false); };
   ["selPose", "selExpr", "selShot", "selBg", "selJTarget"].forEach(id => $(id).onchange = loadJ);
   $("btnApplyJ").onclick = () => { try { const b = $("selJTarget").value, k = { poses: $("selPose").value, exprs: $("selExpr").value, shots: $("selShot").value, bgPalettes: $("selBg").value }[b]; if (!k) throw new Error("Pilih item dulu"); ov[b][k] = JSON.parse($("txtJson").value); $("jStat").textContent = `Aktif: ${b}.${k}`; applyStage(true); } catch (err) { $("jStat").textContent = "Error: " + err.message; } };
   (async () => { try { const res = await fetch("./assets_library.json", { cache: "no-store" }); if (!res.ok) throw new Error(res.status); cat = await res.json(); $("bReg").textContent = `Aset: ${Object.keys(cat.poses || {}).length} pose · ${Object.keys(cat.props || {}).length} prop`; $("bReg").className = "badge ok"; } catch (_) { $("bReg").textContent = "Aset: Fallback"; $("bReg").className = "badge err"; } fillSel(); if (![...$("selPose").options].some(o => o.value === "melambai_pede")) { $("txtScript").value = `[POSE: ${$("selPose").value}] [SHOT: ${$("selShot").value}] [PROP: ${$("selProp").value}] [BG: ${$("selBg").value}]\n"uji tampilan prototipe"`; genSrt(); } applyStage(false); })();
@@ -4153,6 +4080,69 @@ numpy>=1.26.0
 scipy>=1.12.0
 requests>=2.31.0
 edge-tts>=6.1.12
+
+```
+
+## pipeline/validate_props_vision.py
+
+```
+import argparse, json, os, pathlib, re, subprocess, sys
+
+def extract_catalog_props():
+    js = pathlib.Path("master-base/js/props.js").read_text(encoding="utf-8")
+    return re.findall(r'"([a-z0-9_]+)"', js.split("const SLOTS")[0])
+
+def render_audit_sheets(props_list, out_dir: pathlib.Path):
+    out_dir.mkdir(parents=True, exist_ok=True)
+    node_js = out_dir / "_render_audit.js"
+    node_js.write_text("""
+const fs = require("fs"), path = require("path");
+const { chromium } = require("playwright");
+(async () => {
+  const props = JSON.parse(process.argv[2]), outDir = process.argv[3];
+  const reg = JSON.parse(fs.readFileSync("master-base/assets_library.json", "utf8"));
+  const browser = await chromium.launch({ headless: true, args: ["--no-sandbox"] });
+  const page = await browser.newPage({ viewport: { width: 540, height: 960 } });
+  await page.route("**://fonts.gstatic.com/**", r => r.abort());
+  await page.goto("file://" + path.resolve("master-base/prototype.html"), { waitUntil: "load" });
+  const report = [], cases = [...props.map(p => ({ mode: "single", spec: p })), { mode: "double", spec: props.slice(0, 2).join(" + ") }, { mode: "triple", spec: props.slice(0, 3).join(" + ") }];
+  for (let i = 0; i < cases.length; i++) {
+    const c = cases[i], frames = [];
+    for (const fIdx of [12, 48, 84]) {
+      const buf = await page.evaluate(({ spec, fIdx, reg }) => {
+        window.initEpisode({ episodeNum: "AUDIT", episodeTitle: "Vision", voDurationSec: 5.0, script: `[POSE: bungkuk_lelah] [SHOT: medium_follow] [PROP: ${spec}] [BG: warm_cream]\\n"audit prop"`, srt: "1\\n00:00:00,000 --> 00:00:05,000\\naudit prop\\n", assetsRegistry: reg });
+        window.renderFrameAt(fIdx, 30);
+        return document.getElementById("stage").toDataURL("image/png");
+      }, { spec: c.spec, fIdx, reg });
+      const pngPath = path.join(outDir, `case_${i}_${c.mode}_f${fIdx}.png`);
+      fs.writeFileSync(pngPath, Buffer.from(buf.split(",")[1], "base64"));
+      frames.push(pngPath);
+    }
+    report.push({ mode: c.mode, spec: c.spec, frames, animDelta: !fs.readFileSync(frames[0]).equals(fs.readFileSync(frames[2])) });
+  }
+  await browser.close();
+  fs.writeFileSync(path.join(outDir, "pixel_gate.json"), JSON.stringify(report, null, 2));
+})();
+""", encoding="utf-8")
+    subprocess.run(["node", str(node_js), json.dumps(props_list), str(out_dir)], check=True)
+    return json.loads((out_dir / "pixel_gate.json").read_text(encoding="utf-8"))
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--sample", type=int, default=8)
+    ap.add_argument("--all", action="store_true")
+    args = ap.parse_args()
+    all_p = extract_catalog_props()
+    target = all_p if args.all else all_p[:max(3, args.sample)]
+    out_dir = pathlib.Path("workspace/vision_audit")
+    cases = render_audit_sheets(target, out_dir)
+    failed = [c for c in cases if not c["animDelta"]]
+    summary = {"checked": len(cases), "failed_animation": len(failed)}
+    (out_dir / "vision_report.json").write_text(json.dumps(summary, indent=2))
+    print(json.dumps(summary, indent=2))
+    if failed: sys.exit(1)
+
+if __name__ == "__main__": main()
 
 ```
 
