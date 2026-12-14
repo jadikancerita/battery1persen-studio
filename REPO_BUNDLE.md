@@ -1,8 +1,8 @@
 # REPO_BUNDLE — battery1persen-studio
 
-- **Versi Bundle:** `v22-87ed177`
-- **Diperbarui:** `2026-12-12 10:33:21 WIB`
-- **Perubahan:** release(ep021): prepare stage 7 full render & TikTok checklist (Opsi 7A)
+- **Versi Bundle:** `v23-364b141`
+- **Diperbarui:** `2026-12-14 22:44:45 WIB`
+- **Perubahan:** feat(prototype): add GitHub Pages prototype at master-base/prototype.html
 - **Raw URL:** https://raw.githubusercontent.com/jadikancerita/battery1persen-studio/state/REPO_BUNDLE.md
 
 ---
@@ -2101,6 +2101,115 @@ MB.drawSubtitle = (ctx, activeCue, words, tAudio, subtitleMode) => {
     return origDrawProps(ctx, registry, propName, anchors);
   };
 })();
+
+```
+
+## master-base/prototype.html
+
+```
+<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>battery1persen Studio — Prototype</title>
+<style>
+@font-face{font-family:"Patrick Hand";src:url("./fonts/PatrickHand-Regular.ttf") format("truetype");font-display:swap}
+*{box-sizing:border-box}body{margin:0;background:#141312;color:#f5f0e6;font:13px/1.4 system-ui,sans-serif}
+header{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;padding:10px 14px;background:#1f1d1b;border-bottom:1px solid #3a3530}
+.brand{font-weight:700;color:#f7dc6f;font-size:15px}.badge{font-size:11px;padding:3px 8px;border-radius:999px;background:#292623;border:1px solid #3a3530;color:#a89f91}
+.badge.ok{color:#b9f5c8;border-color:#2f6b3e;background:#193320}.badge.err{color:#ffc2bc;border-color:#7d3029;background:#3b1916}
+.wrap{display:grid;grid-template-columns:minmax(280px,370px) 1fr;gap:12px;padding:12px;max-width:1260px;margin:0 auto}
+@media(max-width:840px){.wrap{grid-template-columns:1fr}}
+.card{background:#1f1d1b;border:1px solid #3a3530;border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:8px}
+h2{margin:0;font-size:13px;color:#f7dc6f;display:flex;justify-content:space-between;align-items:center;gap:6px}
+.stage-box{position:relative;width:100%;max-width:310px;aspect-ratio:9/16;margin:0 auto;border-radius:10px;overflow:hidden;border:2px solid #3a3530;background:#f5e098}
+canvas{width:100%;height:100%;display:block}.safe{position:absolute;inset:0;pointer-events:none;display:none}.safe.on{display:block}
+.safe-t{position:absolute;top:0;left:0;right:0;height:11%;background:rgba(224,90,79,.24);border-bottom:1px dashed #fff;font-size:10px;padding:3px 6px}
+.safe-r{position:absolute;top:42%;right:0;width:17%;height:38%;background:rgba(224,90,79,.24);border-left:1px dashed #fff;writing-mode:vertical-rl;font-size:10px;text-align:center}
+.safe-b{position:absolute;bottom:0;left:0;right:0;height:19%;background:rgba(224,90,79,.24);border-top:1px dashed #fff;font-size:10px;padding:3px 6px}
+.row{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:8px}
+button,select{background:#292623;color:#f5f0e6;border:1px solid #3a3530;border-radius:8px;padding:6px 9px;font-size:12px;cursor:pointer}
+button:hover{border-color:#f7dc6f}button.pri{background:#f7dc6f;color:#1a1815;font-weight:700;border-color:#f7dc6f}
+input[type=range]{width:100%;accent-color:#f7dc6f}label.f{display:flex;flex-direction:column;gap:3px;font-size:11px;color:#a89f91}
+textarea{width:100%;min-height:92px;background:#121110;color:#f5f0e6;border:1px solid #3a3530;border-radius:8px;padding:8px;font:12px/1.35 ui-monospace,monospace;resize:vertical}
+.mono{display:flex;justify-content:space-between;font:11px ui-monospace,monospace;color:#a89f91}
+</style></head>
+<body>
+<header><div class="brand" id="headerTitle">battery1persen Studio · Prototype</div><div class="row"><span class="badge" id="bReg">Memuat...</span><span class="badge" id="bSync">Sync: -</span></div></header>
+<div id="previewControls" style="display:none"><button id="btnSim"></button><button id="btnReset"></button></div>
+<div class="wrap">
+  <div class="card">
+    <div class="stage-box"><canvas id="stage" width="540" height="960"></canvas><div class="safe" id="safeZone"><div class="safe-t">UI Atas TikTok</div><div class="safe-r">Like/Komen</div><div class="safe-b">Caption TikTok</div></div></div>
+    <input type="range" id="scrub" min="0" max="180" value="0">
+    <div class="mono"><span id="lblF">Frame 0 / 180</span><span id="lblT">0.00s / 6.00s</span></div>
+    <div class="row"><button class="pri" id="btnPlay">▶ Putar</button><button id="btnPrev">⏮ -1f</button><button id="btnNext">⏭ +1f</button><button id="btnZero">↺ Awal</button><button id="btnPng">📸 PNG</button></div>
+    <div class="grid"><label class="f">FPS<select id="selFps"><option value="30" selected>30 fps</option><option value="15">15 fps</option></select></label><label class="f">Subtitle<select id="selSub"><option value="word_pill" selected>word_pill</option><option value="clean_srt">clean_srt</option></select></label></div>
+    <div class="row"><label><input type="checkbox" id="chkLip" checked> Lip-Sync VO</label><label><input type="checkbox" id="chkSafe"> Safe-Zone TikTok</label></div>
+  </div>
+  <div style="display:flex;flex-direction:column;gap:12px">
+    <div class="card"><h2><span>1. Inspektur Katalog Aset</span><button class="pri" id="btnTestAsset">Uji Aset Ini</button></h2>
+      <div class="grid"><label class="f">POSE<select id="selPose"></select></label><label class="f">EXPR<select id="selExpr"></select></label><label class="f">SHOT<select id="selShot"></select></label><label class="f">PROP<select id="selProp"></select></label><label class="f">BG<select id="selBg"></select></label></div>
+      <div class="row"><button id="btnAddTag">+ Sisipkan ke Script</button><button id="btnCopyTag">Salin Tag</button></div>
+    </div>
+    <div class="card"><h2><span>2. Editor Naskah & SRT</span><span class="row"><button id="btnMulti">Contoh Multi-Adegan</button><button id="btnAutoSrt">Auto-SRT</button><button class="pri" id="btnRender">Render</button></span></h2>
+      <div class="grid">
+        <label class="f">script.md<textarea id="txtScript">[POSE: melambai_pede] [EXPR: confident] [SHOT: medium] [PROP: parkiran_lambaian] [BG: parkiran_sore]
+"lihat orang melambai di parkiran"
+
+[POSE: bungkuk_lelah] [EXPR: embarrassed] [SHOT: closeup_face] [PROP: none] [BG: lavender_night]
+"ternyata dia dadah ke belakangku"</textarea></label>
+        <label class="f">subtitles.srt<textarea id="txtSrt">1
+00:00:00,200 --> 00:00:02,600
+lihat orang melambai di parkiran
+
+2
+00:00:02,800 --> 00:00:05,400
+ternyata dia dadah ke belakangku</textarea></label>
+      </div>
+      <div class="row"><button id="btnCopySc">Salin Script</button><button id="btnCopySr">Salin SRT</button></div>
+    </div>
+    <div class="card"><h2><span>3. Tweaker Parameter JSON</span><span class="row"><select id="selJTarget"><option value="poses">Pose</option><option value="exprs">Expr</option><option value="shots">Shot</option><option value="bgPalettes">BG</option></select><button class="pri" id="btnApplyJ">Terapkan JSON</button></span></h2>
+      <textarea id="txtJson" style="min-height:75px">{}</textarea>
+      <div class="row"><button id="btnCopyJ">Salin JSON</button><span id="jStat" style="font-size:11px;color:#a89f91">Edit angka lalu klik Terapkan JSON.</span></div>
+    </div>
+  </div>
+</div>
+<script src="./js/parser.js"></script><script src="./js/character.js"></script><script src="./js/stage.js"></script><script src="./js/core.js"></script>
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  let cat = JSON.parse(JSON.stringify(window.MB.DEFAULT_REGISTRY));
+  const ov = { poses: {}, exprs: {}, shots: {}, props: {}, bgPalettes: {} };
+  let play = false, curF = 0, raf = null, tPrev = 0;
+  const reg = () => ({ poses: { ...(cat.poses || {}), ...ov.poses }, exprs: { ...(cat.exprs || {}), ...ov.exprs }, shots: { ...(cat.shots || {}), ...ov.shots }, props: { ...(cat.props || {}), ...ov.props }, bgPalettes: { ...(window.MB.BG_PALETTES || {}), ...(cat.bgPalettes || {}), ...ov.bgPalettes } });
+  const loadJ = () => { const r = reg(), b = $("selJTarget").value, k = { poses: $("selPose").value, exprs: $("selExpr").value, shots: $("selShot").value, bgPalettes: $("selBg").value }[b]; $("txtJson").value = JSON.stringify((r[b] && k && r[b][k]) || {}, null, 2); };
+  function fillSel() {
+    const r = reg(), put = (el, ks, emp) => { const old = el.value; el.innerHTML = emp ? '<option value="">(default)</option>' : ""; ks.forEach(k => { const o = document.createElement("option"); o.value = o.textContent = k; el.appendChild(o); }); if (old && [...el.options].some(o => o.value === old)) el.value = old; };
+    put($("selPose"), Object.keys(r.poses)); put($("selExpr"), Object.keys(r.exprs), true); put($("selShot"), Object.keys(r.shots)); put($("selProp"), Object.keys(r.props)); put($("selBg"), Object.keys(r.bgPalettes)); loadJ();
+  }
+  function drawF() { const fps = +$("selFps").value || 30, n = Math.max(1, window.getTotalFrames(fps)); curF = Math.max(0, Math.min(n - 1, curF)); window.renderFrameAt(curF, fps); $("scrub").value = curF; $("lblF").textContent = `Frame ${curF} / ${n}`; $("lblT").textContent = `${(curF / fps).toFixed(2)}s / ${(n / fps).toFixed(2)}s`; }
+  function applyStage(keep = false) {
+    const fps = +$("selFps").value || 30, srt = $("txtSrt").value, cues = window.MB.parseSrt(srt), dur = cues.length ? Math.max(3, +(cues[cues.length - 1].end + 0.6).toFixed(2)) : 6, words = [];
+    cues.forEach(c => { const ts = c.text.split(/\s+/).filter(Boolean); if (!ts.length) return; const dt = (c.end - c.start) / ts.length; ts.forEach((w, i) => words.push({ word: w, start: +(c.start + i * dt).toFixed(3), end: +(c.start + (i + 1) * dt).toFixed(3) })); });
+    const tot = Math.max(1, Math.round(dur * fps)), shapes = ["openA", "openE", "openO", "openA"];
+    const env = Array.from({ length: tot }, (_, f) => { const t = f / fps, w = $("chkLip").checked ? words.find(x => t >= x.start && t <= x.end) : null; if (!w) return { energy: 0, highRatio: 0, open: 0, shape: "closed" }; const p = Math.abs(Math.sin(((t - w.start) / Math.max(0.05, w.end - w.start)) * Math.PI * 2)); return { energy: +(0.35 + 0.55 * p).toFixed(3), highRatio: +(0.2 + 0.4 * p).toFixed(3), open: +(0.22 + 0.45 * p).toFixed(2), shape: shapes[f % 4] }; });
+    const res = window.initEpisode({ episodeNum: "PROTO", episodeTitle: "Pages", voDurationSec: dur, script: $("txtScript").value, srt, words, audioEnvelope: env, subtitleMode: $("selSub").value, assetsRegistry: reg() });
+    $("bSync").textContent = res.ok ? `Sync OK (${dur}s)` : `Err: ${res.errors[0]}`; $("bSync").className = "badge " + (res.ok ? "ok" : "err");
+    const n = window.getTotalFrames(fps); $("scrub").max = Math.max(1, n - 1); if (!keep || curF >= n) curF = 0; drawF();
+  }
+  function setPlay(v) { play = v; $("btnPlay").textContent = play ? "⏸ Jeda" : "▶ Putar"; if (!play) { if (raf) cancelAnimationFrame(raf); return; } tPrev = performance.now(); const tick = now => { if (!play) return; const fps = +$("selFps").value || 30, iv = 1000 / fps; if (now - tPrev >= iv) { tPrev = now - ((now - tPrev) % iv); curF = (curF + 1) % Math.max(1, window.getTotalFrames(fps)); drawF(); } raf = requestAnimationFrame(tick); }; raf = requestAnimationFrame(tick); }
+  const tagStr = () => `[POSE: ${$("selPose").value}]${$("selExpr").value ? ` [EXPR: ${$("selExpr").value}]` : ""} [SHOT: ${$("selShot").value}] [PROP: ${$("selProp").value}] [BG: ${$("selBg").value}]`;
+  function genSrt() { const dirs = window.MB.parseDirs($("txtScript").value, reg().bgPalettes), fmt = s => `${String(Math.floor(s / 3600)).padStart(2, "0")}:${String(Math.floor((s % 3600) / 60)).padStart(2, "0")}:${String(Math.floor(s % 60)).padStart(2, "0")},${String(Math.round((s % 1) * 1000)).padStart(3, "0")}`; let t = 0.2; $("txtSrt").value = dirs.map((d, i) => { const tx = d.text || `baris ${i + 1}`, dur = Math.max(1.6, +(tx.split(/\s+/).length * 0.42).toFixed(2)), out = `${i + 1}\n${fmt(t)} --> ${fmt(t + dur)}\n${tx}`; t = +(t + dur + 0.2).toFixed(3); return out; }).join("\n\n"); }
+  $("btnPlay").onclick = () => setPlay(!play); $("btnZero").onclick = () => { setPlay(false); curF = 0; drawF(); }; $("btnPrev").onclick = () => { setPlay(false); curF--; drawF(); }; $("btnNext").onclick = () => { setPlay(false); curF++; drawF(); }; $("scrub").oninput = e => { setPlay(false); curF = +e.target.value || 0; drawF(); };
+  ["selFps", "selSub", "chkLip"].forEach(id => $(id).onchange = () => applyStage(true)); $("chkSafe").onchange = e => $("safeZone").classList.toggle("on", e.target.checked);
+  $("btnPng").onclick = () => { const a = document.createElement("a"); a.download = `b1p_frame_${curF}.png`; a.href = $("stage").toDataURL(); a.click(); };
+  $("btnTestAsset").onclick = () => { $("txtScript").value = `${tagStr()}\n"uji kombinasi pose ekspresi dan properti"`; genSrt(); applyStage(false); };
+  $("btnAddTag").onclick = () => { $("txtScript").value = `${$("txtScript").value.trim()}\n\n${tagStr()}\n"dialog baru"`; };
+  $("btnCopyTag").onclick = () => navigator.clipboard?.writeText(tagStr()); $("btnCopySc").onclick = () => navigator.clipboard?.writeText($("txtScript").value); $("btnCopySr").onclick = () => navigator.clipboard?.writeText($("txtSrt").value); $("btnCopyJ").onclick = () => navigator.clipboard?.writeText($("txtJson").value);
+  $("btnAutoSrt").onclick = () => { genSrt(); applyStage(false); }; $("btnRender").onclick = () => applyStage(true);
+  $("btnMulti").onclick = () => { const r = reg(), p = Object.keys(r.poses), e = Object.keys(r.exprs), s = Object.keys(r.shots), pr = Object.keys(r.props), b = Object.keys(r.bgPalettes), pk = (a, i, d) => a.length ? a[i % a.length] : d; $("txtScript").value = [0, 1, 2].map(i => `[POSE: ${pk(p, i, "bungkuk_lelah")}] [EXPR: ${pk(e, i + 1, "neutral")}] [SHOT: ${pk(s, i, "medium")}] [PROP: ${pk(pr, i + 1, "none")}] [BG: ${pk(b, i, "warm_cream")}]\n"uji adegan ${i + 1}"`).join("\n\n"); genSrt(); applyStage(false); };
+  ["selPose", "selExpr", "selShot", "selBg", "selJTarget"].forEach(id => $(id).onchange = loadJ);
+  $("btnApplyJ").onclick = () => { try { const b = $("selJTarget").value, k = { poses: $("selPose").value, exprs: $("selExpr").value, shots: $("selShot").value, bgPalettes: $("selBg").value }[b]; if (!k) throw new Error("Pilih item dulu"); ov[b][k] = JSON.parse($("txtJson").value); $("jStat").textContent = `Aktif: ${b}.${k}`; applyStage(true); } catch (err) { $("jStat").textContent = "Error: " + err.message; } };
+  (async () => { try { const res = await fetch("./assets_library.json", { cache: "no-store" }); if (!res.ok) throw new Error(res.status); cat = await res.json(); $("bReg").textContent = `Aset: ${Object.keys(cat.poses || {}).length} pose · ${Object.keys(cat.props || {}).length} prop`; $("bReg").className = "badge ok"; } catch (_) { $("bReg").textContent = "Aset: Fallback"; $("bReg").className = "badge err"; } fillSel(); if (![...$("selPose").options].some(o => o.value === "melambai_pede")) { $("txtScript").value = `[POSE: ${$("selPose").value}] [SHOT: ${$("selShot").value}] [PROP: ${$("selProp").value}] [BG: ${$("selBg").value}]\n"uji tampilan prototipe"`; genSrt(); } applyStage(false); })();
+})();
+</script></body></html>
 
 ```
 
