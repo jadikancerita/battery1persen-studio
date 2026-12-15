@@ -1,8 +1,8 @@
 # REPO_BUNDLE — battery1persen-studio
 
-- **Versi Bundle:** `v25-a6391c0`
-- **Diperbarui:** `2026-12-15 00:12:38 WIB`
-- **Perubahan:** feat(props): redraw all props to window scale P1, add AI Vision validator, and randomize 1-3 simultaneous props
+- **Versi Bundle:** `v26-7205222`
+- **Diperbarui:** `2026-12-15 09:07:16 WIB`
+- **Perubahan:** feat(props): pass cueStart to drawProps for 3-slot props
 - **Raw URL:** https://raw.githubusercontent.com/jadikancerita/battery1persen-studio/state/REPO_BUNDLE.md
 
 ---
@@ -1934,7 +1934,7 @@ MB.drawLimbs = (ctx, bx, bw, bh, sit, sprawl, armPose, legPose, phase) => {
     MB.drawLimbs(ctx, bx, bw, bh, sit, sprawl, p.armPose || "droop", p.legPose || "stand", ph);
     ctx.restore();
 
-    MB.drawProps(ctx, REGISTRY, refCue.prop || "none", { stage: { x: 0, y: 0 }, ground: { x: cx, y: groundY }, body: { x: cx, y: cy }, head: { x: cx, y: headY }, time: tAudio, frame: frameIdx });
+    MB.drawProps(ctx, REGISTRY, refCue.prop || "none", { stage: { x: 0, y: 0 }, ground: { x: cx, y: groundY }, body: { x: cx, y: cy }, head: { x: cx, y: headY }, time: tAudio, frame: frameIdx, cueStart: Number(refCue.start || 0) });
     ctx.restore();
 
     MB.drawSubtitle(ctx, activeCue, state.words, tAudio, state.subtitleMode);
