@@ -61,6 +61,52 @@ window.MB = window.MB || {};
     ctx.save(); ctx.translate(cx, cy); ctx.scale(scale, scale);
     ctx.strokeStyle = "#1d1b19"; ctx.lineCap = "round"; ctx.lineJoin = "round";
     const bob = Math.sin(ph * 1.9) * 3.5;
+    if (name === "lampu_bohlam") {
+      ctx.translate(0, bob);
+      const glow = 0.75 + 0.25 * Math.sin(ph * 3);
+      ctx.fillStyle = `rgba(255,224,90,${0.35 * glow})`; ctx.beginPath(); ctx.arc(0, -14, 56, 0, Math.PI * 2); ctx.fill();
+      ctx.lineWidth = 3.4; ctx.fillStyle = "#ffe36e";
+      ctx.beginPath(); ctx.moveTo(-17, 24); ctx.bezierCurveTo(-19, 9, -40, 4, -40, -18); ctx.arc(0, -18, 40, Math.PI, 0); ctx.bezierCurveTo(40, 4, 19, 9, 17, 24); ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.lineWidth = 2.4; ctx.beginPath(); ctx.moveTo(-8, 24); ctx.lineTo(-13, -8); ctx.lineTo(-6, -1); ctx.lineTo(0, -9); ctx.lineTo(6, -1); ctx.lineTo(13, -8); ctx.lineTo(8, 24); ctx.stroke();
+      ctx.lineWidth = 3; ctx.fillStyle = "#c9ced3"; ctx.beginPath(); ctx.roundRect(-18, 24, 36, 27, 5); ctx.fill(); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(-18, 33); ctx.lineTo(18, 33); ctx.moveTo(-18, 42); ctx.lineTo(18, 42); ctx.stroke();
+      ctx.fillStyle = "#1d1b19"; ctx.beginPath(); ctx.arc(0, 52, 8, 0, Math.PI); ctx.fill();
+      ctx.restore(); return true;
+    }
+    if (name === "mie_instan") {
+      ctx.translate(0, bob * 0.5);
+      ctx.lineWidth = 2.6;
+      for (let s = 0; s < 3; s++) { const sp = (localT * 0.9 + s * 0.33) % 1, sx = -26 + s * 20, sy = -16 - sp * 30; ctx.strokeStyle = `rgba(29,27,25,${0.6 * (1 - sp)})`; ctx.beginPath(); ctx.moveTo(sx, sy); ctx.bezierCurveTo(sx + 8, sy - 7, sx - 8, sy - 14, sx, sy - 22); ctx.stroke(); }
+      ctx.strokeStyle = "#1d1b19";
+      ctx.lineWidth = 3.4; ctx.fillStyle = "#f6dcae"; ctx.beginPath(); ctx.ellipse(0, 4, 54, 15, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.strokeStyle = "#d99a1e"; ctx.lineWidth = 3;
+      for (let i = 0; i < 4; i++) { const y = -4 + i * 5; ctx.beginPath(); ctx.moveTo(-34, y + 2); for (let x = -34; x < 34; x += 14) ctx.quadraticCurveTo(x + 7, y + (((x + 34) / 14) % 2 ? 9 : -5), x + 14, y + 2); ctx.stroke(); }
+      ctx.strokeStyle = "#1d1b19"; ctx.lineWidth = 3.4; ctx.fillStyle = "#e4574c";
+      ctx.beginPath(); ctx.moveTo(-54, 6); ctx.bezierCurveTo(-48, 34, -32, 50, -18, 52); ctx.lineTo(18, 52); ctx.bezierCurveTo(32, 50, 48, 34, 54, 6); ctx.bezierCurveTo(34, 24, -34, 24, -54, 6); ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = "#fffdf6"; ctx.beginPath(); ctx.roundRect(-18, 52, 36, 9, 3); ctx.fill(); ctx.stroke();
+      ctx.lineWidth = 3.6; ctx.beginPath(); ctx.moveTo(12, 6); ctx.lineTo(52, -42); ctx.moveTo(23, 9); ctx.lineTo(62, -34); ctx.stroke();
+      ctx.restore(); return true;
+    }
+    if (name === "hp_scroll") {
+      ctx.translate(0, bob * 0.5);
+      drawWindowCard(ctx, 84, 134, "#2c3e50", 530, boil);
+      ctx.save(); ctx.beginPath(); ctx.roundRect(-34, -54, 68, 106, 8); ctx.fillStyle = "#d6eaf8"; ctx.fill(); ctx.clip();
+      const off = (localT * 48) % 62;
+      ctx.lineWidth = 2;
+      for (let r = -1; r < 3; r++) {
+        const y = -50 + r * 62 + 62 - off;
+        ctx.fillStyle = "#fffdf6"; ctx.beginPath(); ctx.roundRect(-29, y, 58, 54, 6); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = "#f4a7a0"; ctx.beginPath(); ctx.arc(-18, y + 11, 6, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = "#a9cce3"; ctx.fillRect(-23, y + 22, 46, 20);
+        ctx.beginPath(); ctx.moveTo(-7, y + 11); ctx.lineTo(20, y + 11); ctx.moveTo(-22, y + 48); ctx.lineTo(10, y + 48); ctx.stroke();
+      }
+      ctx.restore();
+      ctx.fillStyle = "#1d1b19"; ctx.beginPath(); ctx.roundRect(-13, -61, 26, 6, 3); ctx.fill();
+      const swipe = (localT * 48 / 62) % 1;
+      ctx.lineWidth = 3; ctx.fillStyle = "#fffdf6"; ctx.save(); ctx.translate(34, 42 - swipe * 30); ctx.rotate(-0.75);
+      ctx.beginPath(); ctx.roundRect(-10, -26, 20, 56, 10); ctx.fill(); ctx.stroke(); ctx.restore();
+      ctx.restore(); return true;
+    }
     if (name === "hujan_jendela" || name === "jendela_kaca" || name === "jendela_malam") {
       const isNight = name === "jendela_malam";
       drawWindowCard(ctx, 112, 134, isNight ? "#2c3e50" : "rgba(214,234,248,0.52)", 401, boil);
