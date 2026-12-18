@@ -31,6 +31,9 @@ input[type=search]{background:#121110;color:#f5f0e6;border:1px solid #3a3530;bor
 #toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:#f7dc6f;color:#1a1815;padding:9px 16px;border-radius:999px;font-weight:700;opacity:0;pointer-events:none;transition:opacity .2s;z-index:50}#toast.on{opacity:1}
 @media(max-width:840px){.wrap{display:flex;flex-direction:column}.left{display:contents}.pv{position:sticky;top:0;display:grid;grid-template-columns:132px 1fr;gap:10px;align-items:start;border-radius:0 0 12px 12px;padding:8px}
 .pv .stage-box{max-width:132px;margin:0}.pv.big{grid-template-columns:1fr}.pv.big .stage-box{max-width:250px;margin:0 auto}}
+
+body{font-size:14px;line-height:1.45}input[type=range]{height:30px}.dirty{box-shadow:0 0 0 3px #e05a4f}
+textarea#txtScript{min-height:150px;font-size:13px}details.f>summary{margin-bottom:6px}
 </style></head>
 <body>
 <header><div class="brand" id="headerTitle">battery1persen Studio · Prototype</div><div class="row"><span class="badge" id="bReg">Memuat...</span><span class="badge" id="bSync">Sync: -</span></div></header>
@@ -40,7 +43,7 @@ input[type=search]{background:#121110;color:#f5f0e6;border:1px solid #3a3530;bor
     <div class="stage-box" id="stageBox" title="Ketuk untuk perbesar/kecilkan"><canvas id="stage" width="540" height="960"></canvas><div class="safe" id="safeZone"><div class="safe-t">UI Atas TikTok</div><div class="safe-r">Like/Komen</div><div class="safe-b">Caption TikTok</div></div></div>
     <div class="ctl"><input type="range" id="scrub" min="0" max="180" value="0">
     <div class="mono"><span id="lblF">Frame 0 / 180</span><span id="lblT">0.00s / 6.00s</span></div>
-    <div class="row"><button class="pri" id="btnPlay">▶ Putar</button><button id="btnPrev">⏮ -1f</button><button id="btnNext">⏭ +1f</button><button id="btnZero">↺ Awal</button><button id="btnPng">📸 PNG</button></div></div></div>
+    <div class="row"><button class="pri" id="btnPlay">▶ Putar</button><button id="btnPrev">⏮ -1f</button><button id="btnNext">⏭ +1f</button><button id="btnPrevCue">⏮ Adegan</button><button id="btnNextCue">Adegan ⏭</button><button id="btnZero">↺ Awal</button><button id="btnPng">📸 PNG</button></div></div></div>
     <div class="card"><div class="grid"><label class="f">FPS<select id="selFps"><option value="30" selected>30 fps</option><option value="15">15 fps</option></select></label><label class="f">Subtitle<select id="selSub"><option value="word_pill" selected>word_pill</option><option value="clean_srt">clean_srt</option></select></label></div>
     <div class="row"><label><input type="checkbox" id="chkLip" checked> Lip-Sync VO</label><label><input type="checkbox" id="chkSafe"> Safe-Zone TikTok</label><label style="background:#292623;border:1px solid #3a3530;padding:4px 8px;border-radius:8px;cursor:pointer">🎙️ VO Audio<input type="file" id="inpAudio" accept="audio/*" style="display:none"></label></div>
   </div></div>
@@ -55,25 +58,25 @@ input[type=search]{background:#121110;color:#f5f0e6;border:1px solid #3a3530;bor
       <select id="selProp" hidden></select><button id="btnTestAsset" hidden></button>
     </div>
     <div class="card"><h2><span>2. Editor Naskah & SRT</span></h2><div class="row"><button class="pri" id="btnRender">▶ Render naskah</button><button id="btnAutoSrt">Auto-SRT</button><button id="btnMulti">Contoh 3 Slot</button><button id="btnRandEp">🎲 Acak 3 adegan</button><button id="btnUndo" disabled>↩ Urungkan</button></div>
-      <div class="grid">
+      <div class="grid" style="grid-template-columns:1fr">
         <label class="f">script.md<textarea id="txtScript">[POSE: melambai_pede] [EXPR: confident] [SHOT: medium] [PROP: parkiran_lambaian] [BG: parkiran_sore]
 "lihat orang melambai di parkiran"
 
 [POSE: bungkuk_lelah] [EXPR: embarrassed] [SHOT: closeup_face] [PROP: none] [BG: lavender_night]
 "ternyata dia dadah ke belakangku"</textarea></label>
-        <label class="f">subtitles.srt<textarea id="txtSrt">1
+        <details class="f"><summary class="sum">subtitles.srt (lanjutan, otomatis dari Auto-SRT)</summary><textarea id="txtSrt">1
 00:00:00,200 --> 00:00:02,600
 lihat orang melambai di parkiran
 
 2
 00:00:02,800 --> 00:00:05,400
-ternyata dia dadah ke belakangku</textarea></label>
+ternyata dia dadah ke belakangku</textarea></details>
       </div>
       <div class="row"><button id="btnCopySc">Salin Script</button><button id="btnCopySr">Salin SRT</button></div>
     </div>
     <details class="card"><summary class="sum">3. Tweaker Parameter JSON · lanjutan</summary><h2><span></span><span class="row"><select id="selJTarget"><option value="poses">Pose</option><option value="exprs">Expr</option><option value="shots">Shot</option><option value="bgPalettes">BG</option></select><button class="pri" id="btnApplyJ">Terapkan JSON</button></span></h2>
       <textarea id="txtJson" style="min-height:75px">{}</textarea>
-      <div class="row"><button id="btnCopyJ">Salin JSON</button><span id="jStat" style="font-size:11px;color:#a89f91">Edit angka lalu klik Terapkan JSON.</span></div>
+      <div class="row"><button id="btnCopyJ">Salin JSON</button><button id="btnResetJ">Reset semua override</button><span id="jStat" style="font-size:11px;color:#a89f91">Edit angka lalu klik Terapkan JSON.</span></div>
     </details>
   </div>
 </div>
@@ -92,6 +95,7 @@ ternyata dia dadah ke belakangku</textarea></label>
   }
   function drawF() { const fps = +$("selFps").value || 30, n = Math.max(1, window.getTotalFrames(fps)); curF = Math.max(0, Math.min(n - 1, curF)); window.renderFrameAt(curF, fps); $("scrub").value = curF; $("lblF").textContent = `Frame ${curF} / ${n}`; $("lblT").textContent = `${(curF / fps).toFixed(2)}s / ${(n / fps).toFixed(2)}s`; }
   function applyStage(keep = false) {
+    if (!tm) $("btnRender").classList.remove("dirty");
     try { localStorage.setItem("b1p_sc", $("txtScript").value); localStorage.setItem("b1p_sr", $("txtSrt").value); } catch (_) {}
     const fps = +$("selFps").value || 30, srt = tm ? tm.srt : $("txtSrt").value, cues = window.MB.parseSrt(srt), dur = cues.length ? Math.max(3, +(cues[cues.length - 1].end + 0.6).toFixed(2)) : 6, words = [];
     cues.forEach(c => { const ts = c.text.split(/\s+/).filter(Boolean); if (!ts.length) return; const dt = (c.end - c.start) / ts.length; ts.forEach((w, i) => words.push({ word: w, start: +(c.start + i * dt).toFixed(3), end: +(c.start + (i + 1) * dt).toFixed(3) })); });
@@ -124,8 +128,8 @@ ternyata dia dadah ke belakangku</textarea></label>
   const propKeys = () => { const q = $("qProp").value.trim().toLowerCase().replace(/\s+/g, "_"); return Object.keys(reg().props || {}).filter(k => k !== "none" && k.includes(q)); };
   function buildChips() {
     const keys = propKeys(), box = $("chips"); box.innerHTML = "";
-    keys.forEach(k => { const b = document.createElement("button"); b.className = "chip" + (sel.includes(k) ? " on" : ""); b.textContent = k.replace(/_/g, " "); b.onclick = () => { if (sel.includes(k)) sel = sel.filter(x => x !== k); else { sel.push(k); if (sel.length > 3) sel.shift(); } buildChips(); runTest(); }; box.appendChild(b); });
-    $("cntProp").textContent = `${sel.length}/3 terpilih · ${keys.length} prop`;
+    if (!keys.length) box.textContent = "Tidak ada prop yang cocok"; keys.forEach(k => { const b = document.createElement("button"); b.className = "chip" + (sel.includes(k) ? " on" : ""); b.textContent = k.replace(/_/g, " "); b.onclick = () => { if (sel.includes(k)) sel = sel.filter(x => x !== k); else { sel.push(k); if (sel.length > 3) sel.shift(); } buildChips(); runTest(); }; box.appendChild(b); });
+    $("cntProp").textContent = `${sel.length ? sel.map(x => x.replace(/_/g, " ")).join(" + ") : "belum ada prop"} · ${keys.length} prop`;
     const on = box.querySelector(".on"); if (on) box.scrollTop = Math.max(0, on.offsetTop - box.offsetTop - 40);
   }
   const stepProp = d => { const keys = propKeys(); if (!keys.length) return; const i = keys.indexOf(sel[0]); sel = [keys[((i < 0 ? (d > 0 ? -1 : 0) : i) + d + keys.length) % keys.length]]; buildChips(); runTest(); };
@@ -139,6 +143,14 @@ ternyata dia dadah ke belakangku</textarea></label>
   $("btnUndo").onclick = () => { $("txtScript").value = snapS; $("txtSrt").value = snapR; $("btnUndo").disabled = true; exitTest(); applyStage(true); toast("Dikembalikan"); };
   try { const a = localStorage.getItem("b1p_sc"), b = localStorage.getItem("b1p_sr"); if (a) $("txtScript").value = a; if (b) $("txtSrt").value = b; } catch (_) {}
   ["txtScript", "txtSrt"].forEach(id => $(id).addEventListener("input", () => { try { localStorage.setItem(id === "txtScript" ? "b1p_sc" : "b1p_sr", $(id).value); } catch (_) {} }));
+
+  const cueF = () => { const fps = +$("selFps").value || 30; return window.MB.parseSrt(tm ? tm.srt : $("txtSrt").value).map(c => Math.round(c.start * fps)); };
+  $("btnPrevCue").onclick = () => { setPlay(false); const f = cueF().filter(x => x < curF - 2); curF = f.length ? f[f.length - 1] : 0; drawF(); };
+  $("btnNextCue").onclick = () => { setPlay(false); const f = cueF().find(x => x > curF); if (f !== undefined) curF = f; drawF(); };
+  ["txtScript", "txtSrt"].forEach(id => $(id).addEventListener("input", () => { if (!tm) $("btnRender").classList.add("dirty"); }));
+  $("txtJson").addEventListener("input", () => { const j = $("jStat"); try { JSON.parse($("txtJson").value); j.style.color = "#b9f5c8"; j.textContent = "JSON valid ✓ — klik Terapkan"; } catch (err) { j.style.color = "#ffc2bc"; j.textContent = "JSON salah: " + err.message; } });
+  $("btnResetJ").onclick = () => { Object.keys(ov).forEach(k => ov[k] = {}); loadJ(); applyStage(true); toast("Override direset"); };
+  document.addEventListener("keydown", e => { if (/INPUT|TEXTAREA|SELECT|BUTTON/.test(e.target.tagName)) return; if (e.code === "Space") { e.preventDefault(); setPlay(!play); } else if (e.key === "ArrowLeft") { setPlay(false); curF--; drawF(); } else if (e.key === "ArrowRight") { setPlay(false); curF++; drawF(); } });
   (async () => { try { const res = await fetch("./assets_library.json", { cache: "no-store" }); if (!res.ok) throw new Error(res.status); cat = await res.json(); $("bReg").textContent = `Aset: ${Object.keys(cat.poses || {}).length} pose · ${Object.keys(cat.props || {}).length} prop`; $("bReg").className = "badge ok"; } catch (_) { $("bReg").textContent = "Aset: Fallback"; $("bReg").className = "badge err"; } fillSel(); if (![...$("selPose").options].some(o => o.value === "melambai_pede")) { $("txtScript").value = `[POSE: ${$("selPose").value}] [SHOT: ${$("selShot").value}] [PROP: ${$("selProp").value}] [BG: ${$("selBg").value}]\n"uji tampilan prototipe"`; genSrt(); } applyStage(false); })();
 })();
 </script><div id="toast"></div></body></html>
