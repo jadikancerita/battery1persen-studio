@@ -1,8 +1,8 @@
 # REPO_BUNDLE — battery1persen-studio
 
-- **Versi Bundle:** `v28-4377d81`
-- **Diperbarui:** `2026-12-17 22:19:15 WIB`
-- **Perubahan:** fix(props): redraw remaining props
+- **Versi Bundle:** `v29-74f2e96`
+- **Diperbarui:** `2026-12-18 15:22:42 WIB`
+- **Perubahan:** feat(prototype): UI uji prop (sticky player, chip prop 3 slot, mode uji, undo, autosave)
 - **Raw URL:** https://raw.githubusercontent.com/jadikancerita/battery1persen-studio/state/REPO_BUNDLE.md
 
 ---
@@ -2603,25 +2603,40 @@ button:hover{border-color:#f7dc6f}button.pri{background:#f7dc6f;color:#1a1815;fo
 input[type=range]{width:100%;accent-color:#f7dc6f}label.f{display:flex;flex-direction:column;gap:3px;font-size:11px;color:#a89f91}
 textarea{width:100%;min-height:92px;background:#121110;color:#f5f0e6;border:1px solid #3a3530;border-radius:8px;padding:8px;font:12px/1.35 ui-monospace,monospace;resize:vertical}
 .mono{display:flex;justify-content:space-between;font:11px ui-monospace,monospace;color:#a89f91}
+
+button,select{min-height:38px}input[type=checkbox]{width:20px;height:20px;vertical-align:middle}
+input[type=search]{background:#121110;color:#f5f0e6;border:1px solid #3a3530;border-radius:8px;padding:8px 10px;font-size:14px;min-height:38px}
+.left{display:flex;flex-direction:column;gap:12px}.pv{position:sticky;top:12px;z-index:20}.ctl{display:flex;flex-direction:column;gap:8px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;max-height:172px;overflow:auto;position:relative;padding:2px}
+.chip{border-radius:999px;font-size:12px;padding:6px 11px;min-height:34px}.chip.on{background:#f7dc6f;color:#1a1815;font-weight:700;border-color:#f7dc6f}
+.sum{cursor:pointer;color:#f7dc6f;font-weight:700;padding:6px 0}
+#toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:#f7dc6f;color:#1a1815;padding:9px 16px;border-radius:999px;font-weight:700;opacity:0;pointer-events:none;transition:opacity .2s;z-index:50}#toast.on{opacity:1}
+@media(max-width:840px){.wrap{display:flex;flex-direction:column}.left{display:contents}.pv{position:sticky;top:0;display:grid;grid-template-columns:132px 1fr;gap:10px;align-items:start;border-radius:0 0 12px 12px;padding:8px}
+.pv .stage-box{max-width:132px;margin:0}.pv.big{grid-template-columns:1fr}.pv.big .stage-box{max-width:250px;margin:0 auto}}
 </style></head>
 <body>
 <header><div class="brand" id="headerTitle">battery1persen Studio · Prototype</div><div class="row"><span class="badge" id="bReg">Memuat...</span><span class="badge" id="bSync">Sync: -</span></div></header>
 <div id="previewControls" style="display:none"><button id="btnSim"></button><button id="btnReset"></button></div>
 <div class="wrap">
-  <div class="card">
-    <div class="stage-box"><canvas id="stage" width="540" height="960"></canvas><div class="safe" id="safeZone"><div class="safe-t">UI Atas TikTok</div><div class="safe-r">Like/Komen</div><div class="safe-b">Caption TikTok</div></div></div>
-    <input type="range" id="scrub" min="0" max="180" value="0">
+  <div class="left"><div class="pv card">
+    <div class="stage-box" id="stageBox" title="Ketuk untuk perbesar/kecilkan"><canvas id="stage" width="540" height="960"></canvas><div class="safe" id="safeZone"><div class="safe-t">UI Atas TikTok</div><div class="safe-r">Like/Komen</div><div class="safe-b">Caption TikTok</div></div></div>
+    <div class="ctl"><input type="range" id="scrub" min="0" max="180" value="0">
     <div class="mono"><span id="lblF">Frame 0 / 180</span><span id="lblT">0.00s / 6.00s</span></div>
-    <div class="row"><button class="pri" id="btnPlay">▶ Putar</button><button id="btnPrev">⏮ -1f</button><button id="btnNext">⏭ +1f</button><button id="btnZero">↺ Awal</button><button id="btnPng">📸 PNG</button></div>
-    <div class="grid"><label class="f">FPS<select id="selFps"><option value="30" selected>30 fps</option><option value="15">15 fps</option></select></label><label class="f">Subtitle<select id="selSub"><option value="word_pill" selected>word_pill</option><option value="clean_srt">clean_srt</option></select></label></div>
+    <div class="row"><button class="pri" id="btnPlay">▶ Putar</button><button id="btnPrev">⏮ -1f</button><button id="btnNext">⏭ +1f</button><button id="btnZero">↺ Awal</button><button id="btnPng">📸 PNG</button></div></div></div>
+    <div class="card"><div class="grid"><label class="f">FPS<select id="selFps"><option value="30" selected>30 fps</option><option value="15">15 fps</option></select></label><label class="f">Subtitle<select id="selSub"><option value="word_pill" selected>word_pill</option><option value="clean_srt">clean_srt</option></select></label></div>
     <div class="row"><label><input type="checkbox" id="chkLip" checked> Lip-Sync VO</label><label><input type="checkbox" id="chkSafe"> Safe-Zone TikTok</label><label style="background:#292623;border:1px solid #3a3530;padding:4px 8px;border-radius:8px;cursor:pointer">🎙️ VO Audio<input type="file" id="inpAudio" accept="audio/*" style="display:none"></label></div>
-  </div>
-  <div style="display:flex;flex-direction:column;gap:12px">
-    <div class="card"><h2><span>1. Inspektur Katalog Aset</span><button class="pri" id="btnTestAsset">Uji Aset Ini</button></h2>
-      <div class="grid"><label class="f">POSE<select id="selPose"></select></label><label class="f">EXPR<select id="selExpr"></select></label><label class="f">SHOT<select id="selShot"></select></label><label class="f">PROP<select id="selProp"></select></label><label class="f">BG<select id="selBg"></select></label></div>
-      <div class="row"><button id="btnAddTag">+ Sisipkan ke Script</button><button id="btnCopyTag">Salin Tag</button></div>
+  </div></div>
+  <div class="right" style="display:flex;flex-direction:column;gap:12px">
+    <div class="card"><h2><span>1. Uji Prop</span><span class="badge" id="bMode">Mode: naskah</span></h2>
+      <div class="row"><input type="search" id="qProp" placeholder="cari prop… (mis. kopi)" style="flex:1;min-width:120px"><button id="btnClrProp">Kosongkan</button></div>
+      <div class="chips" id="chips"></div>
+      <div class="mono"><span id="cntProp">-</span><span>ketuk untuk pilih, maks 3</span></div>
+      <div class="row"><button id="btnPrevProp">◀ Prop</button><button id="btnNextProp">Prop ▶</button><button class="pri" id="btnReplay">↻ Ulang</button><button id="btnBackScript" style="display:none">Kembali ke naskah</button></div>
+      <details><summary class="sum">Pose · ekspresi · shot · latar</summary><div class="grid"><label class="f">POSE<select id="selPose"></select></label><label class="f">EXPR<select id="selExpr"></select></label><label class="f">SHOT<select id="selShot"></select></label><label class="f">BG<select id="selBg"></select></label></div></details>
+      <div class="row"><button id="btnAddTag">+ Masukkan ke naskah</button><button id="btnCopyTag">Salin tag</button></div>
+      <select id="selProp" hidden></select><button id="btnTestAsset" hidden></button>
     </div>
-    <div class="card"><h2><span>2. Editor Naskah & SRT</span><span class="row"><button id="btnRandEp" class="pri">🎲 Acak Ep (90/10)</button><button id="btnMulti">Contoh 3 Slot</button><button id="btnAutoSrt">Auto-SRT</button><button class="pri" id="btnRender">Render</button></span></h2>
+    <div class="card"><h2><span>2. Editor Naskah & SRT</span></h2><div class="row"><button class="pri" id="btnRender">▶ Render naskah</button><button id="btnAutoSrt">Auto-SRT</button><button id="btnMulti">Contoh 3 Slot</button><button id="btnRandEp">🎲 Acak 3 adegan</button><button id="btnUndo" disabled>↩ Urungkan</button></div>
       <div class="grid">
         <label class="f">script.md<textarea id="txtScript">[POSE: melambai_pede] [EXPR: confident] [SHOT: medium] [PROP: parkiran_lambaian] [BG: parkiran_sore]
 "lihat orang melambai di parkiran"
@@ -2638,10 +2653,10 @@ ternyata dia dadah ke belakangku</textarea></label>
       </div>
       <div class="row"><button id="btnCopySc">Salin Script</button><button id="btnCopySr">Salin SRT</button></div>
     </div>
-    <div class="card"><h2><span>3. Tweaker Parameter JSON</span><span class="row"><select id="selJTarget"><option value="poses">Pose</option><option value="exprs">Expr</option><option value="shots">Shot</option><option value="bgPalettes">BG</option></select><button class="pri" id="btnApplyJ">Terapkan JSON</button></span></h2>
+    <details class="card"><summary class="sum">3. Tweaker Parameter JSON · lanjutan</summary><h2><span></span><span class="row"><select id="selJTarget"><option value="poses">Pose</option><option value="exprs">Expr</option><option value="shots">Shot</option><option value="bgPalettes">BG</option></select><button class="pri" id="btnApplyJ">Terapkan JSON</button></span></h2>
       <textarea id="txtJson" style="min-height:75px">{}</textarea>
       <div class="row"><button id="btnCopyJ">Salin JSON</button><span id="jStat" style="font-size:11px;color:#a89f91">Edit angka lalu klik Terapkan JSON.</span></div>
-    </div>
+    </details>
   </div>
 </div>
 <script src="./js/parser.js"></script><script src="./js/character.js"></script><script src="./js/props.js"></script><script src="./js/stage.js"></script><script src="./js/core.js"></script>
@@ -2650,40 +2665,65 @@ ternyata dia dadah ke belakangku</textarea></label>
   const $ = id => document.getElementById(id);
   let cat = JSON.parse(JSON.stringify(window.MB.DEFAULT_REGISTRY));
   const ov = { poses: {}, exprs: {}, shots: {}, props: {}, bgPalettes: {} };
-  let play = false, curF = 0, raf = null, tPrev = 0;
+  let play = false, curF = 0, raf = null, tPrev = 0, sel = [], tm = null, snapS = "", snapR = "";
   const reg = () => ({ poses: { ...(cat.poses || {}), ...ov.poses }, exprs: { ...(cat.exprs || {}), ...ov.exprs }, shots: { ...(cat.shots || {}), ...ov.shots }, props: { ...(cat.props || {}), ...ov.props }, bgPalettes: { ...(window.MB.BG_PALETTES || {}), ...(cat.bgPalettes || {}), ...ov.bgPalettes } });
   const loadJ = () => { const r = reg(), b = $("selJTarget").value, k = { poses: $("selPose").value, exprs: $("selExpr").value, shots: $("selShot").value, bgPalettes: $("selBg").value }[b]; $("txtJson").value = JSON.stringify((r[b] && k && r[b][k]) || {}, null, 2); };
   function fillSel() {
     const r = reg(), put = (el, ks, emp) => { const old = el.value; el.innerHTML = emp ? '<option value="">(default)</option>' : ""; ks.forEach(k => { const o = document.createElement("option"); o.value = o.textContent = k; el.appendChild(o); }); if (old && [...el.options].some(o => o.value === old)) el.value = old; };
-    put($("selPose"), Object.keys(r.poses)); put($("selExpr"), Object.keys(r.exprs), true); put($("selShot"), Object.keys(r.shots)); put($("selProp"), Object.keys(r.props)); put($("selBg"), Object.keys(r.bgPalettes)); loadJ();
+    put($("selPose"), Object.keys(r.poses)); put($("selExpr"), Object.keys(r.exprs), true); put($("selShot"), Object.keys(r.shots)); put($("selProp"), Object.keys(r.props)); put($("selBg"), Object.keys(r.bgPalettes)); loadJ(); buildChips();
   }
   function drawF() { const fps = +$("selFps").value || 30, n = Math.max(1, window.getTotalFrames(fps)); curF = Math.max(0, Math.min(n - 1, curF)); window.renderFrameAt(curF, fps); $("scrub").value = curF; $("lblF").textContent = `Frame ${curF} / ${n}`; $("lblT").textContent = `${(curF / fps).toFixed(2)}s / ${(n / fps).toFixed(2)}s`; }
   function applyStage(keep = false) {
-    const fps = +$("selFps").value || 30, srt = $("txtSrt").value, cues = window.MB.parseSrt(srt), dur = cues.length ? Math.max(3, +(cues[cues.length - 1].end + 0.6).toFixed(2)) : 6, words = [];
+    try { localStorage.setItem("b1p_sc", $("txtScript").value); localStorage.setItem("b1p_sr", $("txtSrt").value); } catch (_) {}
+    const fps = +$("selFps").value || 30, srt = tm ? tm.srt : $("txtSrt").value, cues = window.MB.parseSrt(srt), dur = cues.length ? Math.max(3, +(cues[cues.length - 1].end + 0.6).toFixed(2)) : 6, words = [];
     cues.forEach(c => { const ts = c.text.split(/\s+/).filter(Boolean); if (!ts.length) return; const dt = (c.end - c.start) / ts.length; ts.forEach((w, i) => words.push({ word: w, start: +(c.start + i * dt).toFixed(3), end: +(c.start + (i + 1) * dt).toFixed(3) })); });
     const tot = Math.max(1, Math.round(dur * fps)), shapes = ["openA", "openE", "openO", "openA"];
     const env = Array.from({ length: tot }, (_, f) => { const t = f / fps, w = $("chkLip").checked ? words.find(x => t >= x.start && t <= x.end) : null; if (!w) return { energy: 0, highRatio: 0, open: 0, shape: "closed" }; const p = Math.abs(Math.sin(((t - w.start) / Math.max(0.05, w.end - w.start)) * Math.PI * 2)); return { energy: +(0.35 + 0.55 * p).toFixed(3), highRatio: +(0.2 + 0.4 * p).toFixed(3), open: +(0.22 + 0.45 * p).toFixed(2), shape: shapes[f % 4] }; });
-    const res = window.initEpisode({ episodeNum: "PROTO", episodeTitle: "Pages", voDurationSec: dur, script: $("txtScript").value, srt, words, audioEnvelope: env, subtitleMode: $("selSub").value, assetsRegistry: reg() });
+    const res = window.initEpisode({ episodeNum: "PROTO", episodeTitle: "Pages", voDurationSec: dur, script: tm ? tm.script : $("txtScript").value, srt, words, audioEnvelope: env, subtitleMode: $("selSub").value, assetsRegistry: reg() });
     $("bSync").textContent = res.ok ? `Sync OK (${dur}s)` : `Err: ${res.errors[0]}`; $("bSync").className = "badge " + (res.ok ? "ok" : "err");
     const n = window.getTotalFrames(fps); $("scrub").max = Math.max(1, n - 1); if (!keep || curF >= n) curF = 0; drawF();
   }
   function setPlay(v) { play = v; $("btnPlay").textContent = play ? "⏸ Jeda" : "▶ Putar"; if (!play) { if (raf) cancelAnimationFrame(raf); return; } tPrev = performance.now(); const tick = now => { if (!play) return; const fps = +$("selFps").value || 30, iv = 1000 / fps; if (now - tPrev >= iv) { tPrev = now - ((now - tPrev) % iv); curF = (curF + 1) % Math.max(1, window.getTotalFrames(fps)); drawF(); } raf = requestAnimationFrame(tick); }; raf = requestAnimationFrame(tick); }
-  const tagStr = () => `[POSE: ${$("selPose").value}]${$("selExpr").value ? ` [EXPR: ${$("selExpr").value}]` : ""} [SHOT: ${$("selShot").value}] [PROP: ${$("selProp").value}] [BG: ${$("selBg").value}]`;
+  const tagStr = () => `[POSE: ${$("selPose").value}]${$("selExpr").value ? ` [EXPR: ${$("selExpr").value}]` : ""} [SHOT: ${$("selShot").value}] [PROP: ${(sel.length ? sel : ["none"]).join(" + ")}] [BG: ${$("selBg").value}]`;
   function genSrt() { const dirs = window.MB.parseDirs($("txtScript").value, reg().bgPalettes), fmt = s => `${String(Math.floor(s / 3600)).padStart(2, "0")}:${String(Math.floor((s % 3600) / 60)).padStart(2, "0")}:${String(Math.floor(s % 60)).padStart(2, "0")},${String(Math.round((s % 1) * 1000)).padStart(3, "0")}`; let t = 0.2; $("txtSrt").value = dirs.map((d, i) => { const tx = d.text || `baris ${i + 1}`, dur = Math.max(1.6, +(tx.split(/\s+/).length * 0.42).toFixed(2)), out = `${i + 1}\n${fmt(t)} --> ${fmt(t + dur)}\n${tx}`; t = +(t + dur + 0.2).toFixed(3); return out; }).join("\n\n"); }
   $("btnPlay").onclick = () => setPlay(!play); $("btnZero").onclick = () => { setPlay(false); curF = 0; drawF(); }; $("btnPrev").onclick = () => { setPlay(false); curF--; drawF(); }; $("btnNext").onclick = () => { setPlay(false); curF++; drawF(); }; $("scrub").oninput = e => { setPlay(false); curF = +e.target.value || 0; drawF(); };
   ["selFps", "selSub", "chkLip"].forEach(id => $(id).onchange = () => applyStage(true)); $("chkSafe").onchange = e => $("safeZone").classList.toggle("on", e.target.checked);
   $("btnPng").onclick = () => { const a = document.createElement("a"); a.download = `b1p_frame_${curF}.png`; a.href = $("stage").toDataURL(); a.click(); };
   $("btnTestAsset").onclick = () => { $("txtScript").value = `${tagStr()}\n"uji kombinasi pose ekspresi dan properti"`; genSrt(); applyStage(false); };
   $("btnAddTag").onclick = () => { $("txtScript").value = `${$("txtScript").value.trim()}\n\n${tagStr()}\n"dialog baru"`; };
-  $("btnCopyTag").onclick = () => navigator.clipboard?.writeText(tagStr()); $("btnCopySc").onclick = () => navigator.clipboard?.writeText($("txtScript").value); $("btnCopySr").onclick = () => navigator.clipboard?.writeText($("txtSrt").value); $("btnCopyJ").onclick = () => navigator.clipboard?.writeText($("txtJson").value);
+  $("btnCopyTag").onclick = () => cp(tagStr()); $("btnCopySc").onclick = () => cp($("txtScript").value); $("btnCopySr").onclick = () => cp($("txtSrt").value); $("btnCopyJ").onclick = () => cp($("txtJson").value);
   $("btnAutoSrt").onclick = () => { genSrt(); applyStage(false); }; $("btnRender").onclick = () => applyStage(true);
   $("btnMulti").onclick = () => { const r = reg(), p = Object.keys(r.poses), e = Object.keys(r.exprs), s = Object.keys(r.shots), pr = Object.keys(r.props), b = Object.keys(r.bgPalettes), pk = (a, i, d) => a.length ? a[i % a.length] : d; $("txtScript").value = [0, 1, 2].map(i => `[POSE: ${pk(p, i, "bungkuk_lelah")}] [EXPR: ${pk(e, i + 1, "neutral")}] [SHOT: ${pk(s, i, "medium")}] [PROP: ${pk(pr, i + 1, "none")}] [BG: ${pk(b, i, "warm_cream")}]\n"uji adegan ${i + 1}"`).join("\n\n"); genSrt(); applyStage(false); };
   $("btnRandEp").onclick = () => { const r = reg(), p = Object.keys(r.poses), b = Object.keys(r.bgPalettes), allProps = Object.keys(r.props || {}).filter(x => x && x !== "none"), hist = JSON.parse(localStorage.getItem("b1p_used_props") || "[]"), usedAll = []; const scenes = [0, 1, 2].map(i => { const simCount = [1, 2, 3][Math.floor(Math.random() * 3)]; const picked = typeof window.MB.pickEpisodeProps === "function" ? window.MB.pickEpisodeProps(simCount, [...hist, ...usedAll], allProps) : [...allProps].sort(() => Math.random() - 0.5).slice(0, simCount); usedAll.push(...picked); return `[POSE: ${p[(i * 3 + Math.floor(Math.random() * p.length)) % p.length]}] [SHOT: medium] [PROP: ${picked.join(" + ")}] [BG: ${b[(i + Math.floor(Math.random() * b.length)) % b.length]}]\n"adegan ${i + 1} (${simCount} prop): ${picked.map(x => x.replace(/_/g, " ")).join(", ")}"`; }); localStorage.setItem("b1p_used_props", JSON.stringify([...hist, ...usedAll].slice(-45))); if (usedAll[0] && [...$("selProp").options].some(o => o.value === usedAll[0])) $("selProp").value = usedAll[0]; $("txtScript").value = scenes.join("\n\n"); genSrt(); applyStage(false); };
   ["selPose", "selExpr", "selShot", "selBg", "selJTarget"].forEach(id => $(id).onchange = loadJ);
   $("btnApplyJ").onclick = () => { try { const b = $("selJTarget").value, k = { poses: $("selPose").value, exprs: $("selExpr").value, shots: $("selShot").value, bgPalettes: $("selBg").value }[b]; if (!k) throw new Error("Pilih item dulu"); ov[b][k] = JSON.parse($("txtJson").value); $("jStat").textContent = `Aktif: ${b}.${k}`; applyStage(true); } catch (err) { $("jStat").textContent = "Error: " + err.message; } };
+
+  const toast = m => { const t = $("toast"); t.textContent = m; t.classList.add("on"); clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.remove("on"), 1600); };
+  const cp = t => navigator.clipboard ? navigator.clipboard.writeText(t).then(() => toast("Tersalin ✓"), () => toast("Gagal menyalin")) : toast("Clipboard tidak tersedia");
+  const updMode = () => { $("bMode").textContent = tm ? "Mode: uji prop" : "Mode: naskah"; $("bMode").className = "badge" + (tm ? " ok" : ""); $("btnBackScript").style.display = tm ? "" : "none"; };
+  const exitTest = () => { tm = null; updMode(); };
+  function runTest() { tm = { script: tagStr() + '\n"uji prop"', srt: "1\n00:00:00,200 --> 00:00:05,200\nuji prop" }; applyStage(false); if (!play) setPlay(true); updMode(); }
+  const propKeys = () => { const q = $("qProp").value.trim().toLowerCase().replace(/\s+/g, "_"); return Object.keys(reg().props || {}).filter(k => k !== "none" && k.includes(q)); };
+  function buildChips() {
+    const keys = propKeys(), box = $("chips"); box.innerHTML = "";
+    keys.forEach(k => { const b = document.createElement("button"); b.className = "chip" + (sel.includes(k) ? " on" : ""); b.textContent = k.replace(/_/g, " "); b.onclick = () => { if (sel.includes(k)) sel = sel.filter(x => x !== k); else { sel.push(k); if (sel.length > 3) sel.shift(); } buildChips(); runTest(); }; box.appendChild(b); });
+    $("cntProp").textContent = `${sel.length}/3 terpilih · ${keys.length} prop`;
+    const on = box.querySelector(".on"); if (on) box.scrollTop = Math.max(0, on.offsetTop - box.offsetTop - 40);
+  }
+  const stepProp = d => { const keys = propKeys(); if (!keys.length) return; const i = keys.indexOf(sel[0]); sel = [keys[((i < 0 ? (d > 0 ? -1 : 0) : i) + d + keys.length) % keys.length]]; buildChips(); runTest(); };
+  $("qProp").oninput = buildChips; $("btnClrProp").onclick = () => { sel = []; $("qProp").value = ""; buildChips(); runTest(); };
+  $("btnPrevProp").onclick = () => stepProp(-1); $("btnNextProp").onclick = () => stepProp(1); $("btnReplay").onclick = () => runTest();
+  $("btnBackScript").onclick = () => { exitTest(); applyStage(false); };
+  ["selPose", "selExpr", "selShot", "selBg"].forEach(id => $(id).addEventListener("change", () => runTest()));
+  document.querySelector(".pv").addEventListener("click", e => { if (e.target.closest("#stageBox")) document.querySelector(".pv").classList.toggle("big"); });
+  const guard = (id, snap) => { const o = $(id).onclick; $(id).onclick = e => { if (snap) { snapS = $("txtScript").value; snapR = $("txtSrt").value; $("btnUndo").disabled = false; toast("Bisa diurungkan ↩"); } exitTest(); return o(e); }; };
+  ["btnAutoSrt", "btnMulti", "btnRandEp", "btnTestAsset"].forEach(id => guard(id, true)); guard("btnRender", false);
+  $("btnUndo").onclick = () => { $("txtScript").value = snapS; $("txtSrt").value = snapR; $("btnUndo").disabled = true; exitTest(); applyStage(true); toast("Dikembalikan"); };
+  try { const a = localStorage.getItem("b1p_sc"), b = localStorage.getItem("b1p_sr"); if (a) $("txtScript").value = a; if (b) $("txtSrt").value = b; } catch (_) {}
+  ["txtScript", "txtSrt"].forEach(id => $(id).addEventListener("input", () => { try { localStorage.setItem(id === "txtScript" ? "b1p_sc" : "b1p_sr", $(id).value); } catch (_) {} }));
   (async () => { try { const res = await fetch("./assets_library.json", { cache: "no-store" }); if (!res.ok) throw new Error(res.status); cat = await res.json(); $("bReg").textContent = `Aset: ${Object.keys(cat.poses || {}).length} pose · ${Object.keys(cat.props || {}).length} prop`; $("bReg").className = "badge ok"; } catch (_) { $("bReg").textContent = "Aset: Fallback"; $("bReg").className = "badge err"; } fillSel(); if (![...$("selPose").options].some(o => o.value === "melambai_pede")) { $("txtScript").value = `[POSE: ${$("selPose").value}] [SHOT: ${$("selShot").value}] [PROP: ${$("selProp").value}] [BG: ${$("selBg").value}]\n"uji tampilan prototipe"`; genSrt(); } applyStage(false); })();
 })();
-</script></body></html>
+</script><div id="toast"></div></body></html>
 
 ```
 
